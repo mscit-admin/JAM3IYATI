@@ -57,9 +57,9 @@ export async function executeDraw(c: Db, associationId: string, sessionId: strin
     await c.query(`INSERT INTO schedule_changes(association_id, round_id, old_slot_id, new_slot_id, reason, source_id) VALUES ($1,$2,NULL,$3,'draw',$4)`,
       [associationId, r.id, ordered[i].slotId, s.id]);
   }
-  const updated = await one(c, `UPDATE draw_sessions SET status = 'live', participant_snapshot = $2, snapshot_hash = $3, seed_hex = $4, verification_ref = $5,
+  const updated = await one(c, `UPDATE draw_sessions SET status = 'live', participant_snapshot = $2::jsonb, snapshot_text = $7::text, snapshot_hash = $3, seed_hex = $4, verification_ref = $5,
       started_by = $6, executed_at = now(), reveal_starts_at = now() + make_interval(secs => countdown_seconds) WHERE id = $1 RETURNING *`,
-    [s.id, snapshotJson, snapshotHash, seed.toString('hex'), ref, actorId]);
+    [s.id, snapshotJson, snapshotHash, seed.toString('hex'), ref, actorId, snapshotJson]);
   await audit(c, { actor: actorId, associationId, action: 'draw.execute', entityType: 'draw_session', entityId: s.id,
     data: { drawType: s.draw_type, roundNo: s.round_no, participants: eligible.length, snapshotHash, verificationRef: ref }, ip });
   return updated;
@@ -227,11 +227,13 @@ export default async function drawRoutes(app: FastifyInstance) {
     const v = await sessionView(pool, sid);
     if (!v || v.associationId !== id) throw notFound();
     if (v.status !== 'completed') throw conflict('NOT_COMPLETED', 'بيانات التحقق متاحة بعد اكتمال القرعة');
-    const s = await one(pool, `SELECT participant_snapshot FROM draw_sessions WHERE id = $1`, [sid]);
+    const s = await one(pool, `SELECT participant_snapshot, snapshot_text FROM draw_sessions WHERE id = $1`, [sid]);
     const results = await many(pool, `SELECT slot_id, round_no, reveal_order FROM draw_results WHERE session_id = $1 ORDER BY reveal_order`, [sid]);
     return {
       algorithm: 'HMAC-SHA256 counter stream (key = seed, msg = "jam3iyati-draw:<n>"), 32-bit rejection sampling, Fisher–Yates from last index',
-      snapshot: (s.participant_snapshot as SnapshotEntry[]).map((p) => ({ slotId: p.slotId, slotNo: p.slotNo, fullName: p.fullName })),
+      snapshot: (JSON.parse(s.snapshot_text) as SnapshotEntry[]).map((p) => ({ slotId: p.slotId, slotNo: p.slotNo, fullName: p.fullName })),
+      // Exact text that was hashed: sha256(snapshotText) === snapshotHash.
+      snapshotText: s.snapshot_text,
       results, ...v.verification,
     };
   });

@@ -197,13 +197,17 @@ export default async function adRoutes(app: FastifyInstance) {
     advertiserId: uuid, title: z.string().trim().min(2).max(200), description: z.string().trim().max(2000).optional().nullable(),
     destinationUrl: z.string().trim().url().regex(/^https:\/\//, 'يجب أن يبدأ الرابط بـ https://').optional().nullable().or(z.literal('').transform(() => null)),
     placement: z.string(), sizeCode: z.string(), width: z.number().int().min(50).max(4000).optional(), height: z.number().int().min(50).max(4000).optional(),
-    startsAt: datetime, endsAt: datetime, pricingUnit: z.enum(UNITS), partialPolicy: z.enum(['round_up', 'prorate']).default('round_up'),
-    unitPrice: money.optional(), discount: money.default('0'), charges: money.default('0'), notes: z.string().trim().max(2000).optional().nullable(),
+    startsAt: datetime, endsAt: datetime, pricingUnit: z.enum(UNITS), partialPolicy: z.enum(['round_up', 'prorate']),
+    unitPrice: money.optional(), discount: money, charges: money, notes: z.string().trim().max(2000).optional().nullable(),
+  });
+  // Defaults apply on creation/quote only — never on PATCH, where absent means "unchanged".
+  const withDefaults = <T extends z.ZodRawShape>(o: z.ZodObject<T>) => o.extend({
+    partialPolicy: z.enum(['round_up', 'prorate']).default('round_up'), discount: money.default('0'), charges: money.default('0'),
   });
 
   app.post('/admin/ads/quote', async (req) => {
     requireSuperAdmin(req);
-    const d = parse(adSchema.pick({ placement: true, sizeCode: true, startsAt: true, endsAt: true, pricingUnit: true, partialPolicy: true, unitPrice: true, discount: true, charges: true }), req.body);
+    const d = parse(withDefaults(adSchema.pick({ placement: true, sizeCode: true, startsAt: true, endsAt: true, pricingUnit: true, unitPrice: true })), req.body);
     const unit = await resolveUnitPrice(pool, d.placement, d.sizeCode, d.pricingUnit, d.unitPrice);
     const disc = parseMoney(d.discount), ch = parseMoney(d.charges);
     return { quote: quoteDto(quote({ ...d, unitPriceMinor: unit, discountMinor: disc, chargesMinor: ch }), unit, disc, ch) };
@@ -234,7 +238,7 @@ export default async function adRoutes(app: FastifyInstance) {
 
   app.post('/admin/ads', async (req, reply) => {
     const u = requireSuperAdmin(req);
-    const d = parse(adSchema, req.body);
+    const d = parse(withDefaults(adSchema), req.body);
     const id = await tx(async (c) => {
       const adv = await one(c, `SELECT status FROM advertisers WHERE id = $1`, [d.advertiserId]);
       if (!adv) throw badRequest('INVALID_ADVERTISER', 'المعلن غير موجود');
