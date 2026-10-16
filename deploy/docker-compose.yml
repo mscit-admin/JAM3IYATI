@@ -1,5 +1,6 @@
 # Production-style stack: Caddy (HTTPS reverse proxy) → Next.js frontend + Fastify backend → PostgreSQL.
-# Usage: cp ../.env.example ../.env && edit; docker compose --env-file ../.env up -d --build
+# Easiest: sudo ./install.sh (asks for ports, credentials and HTTPS mode, writes deploy/.env).
+# Manual: cp ../.env.example .env && edit; docker compose up -d --build
 name: jam3iyati
 services:
   db:
@@ -37,6 +38,7 @@ services:
       SUPERADMIN_NAME: ${SUPERADMIN_NAME:-}
       SUPERADMIN_PHONE: ${SUPERADMIN_PHONE:-}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
     volumes: [storage:/data/storage]   # private receipts & banners; never served directly
     networks: [internal]
 
@@ -53,12 +55,19 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ["80:80", "443:443"]
+    # HTTP_PORT / HTTPS_PORT are chosen in install.sh (defaults 80 / 443).
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
     environment:
-      DOMAIN: ${DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL}
+      DOMAIN: ${DOMAIN:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      BACKEND_UPSTREAM: backend:4000
+      FRONTEND_UPSTREAM: frontend:3000
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Caddyfile = domain + Let's Encrypt; Caddyfile.ip = public IP + your own certificate in ./certs
+      - ./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [frontend, backend]

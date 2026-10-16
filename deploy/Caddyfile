@@ -16,15 +16,13 @@
 
 	# API + Socket.IO (WebSocket upgrade handled automatically)
 	handle /api/* {
-		reverse_proxy backend:4000 {
-			header_up X-Forwarded-Proto {scheme}
-		}
+		reverse_proxy {$BACKEND_UPSTREAM}
 		request_body {
 			max_size 10MB
 		}
 	}
 
 	handle {
-		reverse_proxy frontend:3000
+		reverse_proxy {$FRONTEND_UPSTREAM}
 	}
 }

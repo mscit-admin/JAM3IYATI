@@ -30,12 +30,16 @@ npm run typecheck
 
 ## 2. Production deployment (Docker Compose)
 
+**Recommended:** `sudo ./deploy/install.sh` — interactive; asks for IP/domain, ports, DB credentials, super admin and certificate mode. Server with only a public IP: see [DEPLOY_PUBLIC_IP.md](DEPLOY_PUBLIC_IP.md).
+
+Manual alternative:
+
 ```bash
-cp .env.example .env            # fill every secret: openssl rand -hex 32 etc.
+cp .env.example deploy/.env     # fill every secret: openssl rand -hex 32 etc.
 cd deploy
-docker compose --env-file ../.env up -d --build
+docker compose up -d --build
 # create the first super administrator (no default account exists):
-docker compose --env-file ../.env run --rm backend node dist/db/seed.js --super-admin
+docker compose run --rm backend node dist/db/seed.js --super-admin
 ```
 
 Services: `caddy` (TLS on 80/443, security headers, `/api/*` → backend incl. WebSockets, rest → frontend), `frontend` (Next.js), `backend` (Fastify, migrations run on start; disable with `MIGRATE_ON_START=false` when running migrations as a separate step), `db` (PostgreSQL 16, internal network only), `backup` (daily encrypted dumps).

@@ -1,0 +1,52 @@
+# Public-IP deployment (no domain name): HTTPS with a certificate you provide or that
+# install.sh generates (private CA + server certificate whose SAN is the server IP).
+{
+	auto_https off
+	# Clients connecting by IP send no SNI; serve this certificate for them.
+	default_sni {$PUBLIC_HOST}
+}
+
+# Plain HTTP: only the CA certificate download (so phones can trust the site) and a redirect to HTTPS.
+:80 {
+	handle /jam3iyati-ca.crt {
+		root * /certs/public
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		redir {$PUBLIC_ORIGIN}{uri} permanent
+	}
+}
+
+:443 {
+	tls /certs/server.crt /certs/server.key {
+		protocols tls1.2 tls1.3
+	}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), payment=(), camera=(self), microphone=(self)"
+		-Server
+	}
+
+	handle /jam3iyati-ca.crt {
+		root * /certs/public
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy {$BACKEND_UPSTREAM}
+	}
+
+	handle {
+		reverse_proxy {$FRONTEND_UPSTREAM}
+	}
+}

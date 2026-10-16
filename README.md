@@ -22,6 +22,8 @@ npm run dev                      # :4000
 cd frontend && npm ci && npm run dev   # :3000
 ```
 
+**Server deployment:** `sudo ./deploy/install.sh` — see [docs/DEPLOY_PUBLIC_IP.md](docs/DEPLOY_PUBLIC_IP.md).
+
 Tests: `cd backend && npm test` (54 tests, needs a `*_test` database) · `cd frontend && npx playwright test` (needs both servers).
 
 Start with [docs/IMPLEMENTATION_REPORT.md](docs/IMPLEMENTATION_REPORT.md) for what is implemented, tested, and still open.
