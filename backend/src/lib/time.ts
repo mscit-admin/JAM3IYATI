@@ -11,3 +11,10 @@ export function addMonthsDate(date: string, months: number, day: number): string
   const mm = (total % 12) + 1;
   return `${yy}-${String(mm).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
+
+/** Add calendar days to a YYYY-MM-DD date. */
+export function addDaysDate(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

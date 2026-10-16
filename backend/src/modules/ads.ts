@@ -8,7 +8,9 @@ import { saveFile, readFile } from '../lib/storage.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { billableQuantityMilli, computePrice, durationBreakdown, formatQty, type PricingUnit, type PartialPolicy } from '../lib/adpricing.js';
-import { todayTripoli } from '../lib/time.js';
+import { todayTripoli, addDaysDate } from '../lib/time.js';
+
+export const INVOICE_DEFAULT_TERMS_DAYS = 15;
 
 const UNITS = ['hour', 'day', 'month', 'year'] as const;
 const datetime = z.string().datetime({ offset: true });
@@ -415,7 +417,7 @@ export default async function adRoutes(app: FastifyInstance) {
       const seq = await one(c, `SELECT nextval('ad_invoice_seq')::int AS n`);
       const invoiceDate = d.invoiceDate ?? todayTripoli();
       const invoiceNo = `INV-${invoiceDate.slice(0, 4)}-${String(seq.n).padStart(6, '0')}`;
-      const dueDate = d.dueDate ?? invoiceDate;
+      const dueDate = d.dueDate ?? addDaysDate(invoiceDate, INVOICE_DEFAULT_TERMS_DAYS);
       if (dueDate < invoiceDate) throw badRequest('INVALID_DUE', 'تاريخ الاستحقاق قبل تاريخ الفاتورة');
       // A supplementary invoice (after an amendment) bills only the uninvoiced difference.
       const r = await one(c, `INSERT INTO ad_invoices(invoice_no, advertiser_id, advertisement_id, contract_id, invoice_date, due_date, period_from, period_to, width, height, pricing_unit,

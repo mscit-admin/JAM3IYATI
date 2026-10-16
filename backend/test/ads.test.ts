@@ -162,6 +162,22 @@ describe('Advertising contracts, invoices & collections', () => {
     expect(actions).toEqual(expect.arrayContaining(['ad.create', 'ad.contract_approve', 'ad.invoice_issue']));
   });
 
+  it('invoices default to 15-day terms and become overdue when unpaid past due', async () => {
+    const { sa, advertiserId } = await adWorld();
+    const id = await createAd(sa, advertiserId);
+    await sa.post(`/api/admin/ads/${id}/approve`);
+    const inv = await sa.post(`/api/admin/ads/${id}/invoices`, { invoiceDate: '2026-10-01' });
+    let i = (await sa.get(`/api/admin/invoices/${inv.body.id}`)).body.invoice;
+    expect(i.dueDate).toBe('2026-10-16');
+    await pool.query(`UPDATE ad_invoices SET due_date = '2026-01-01' WHERE id = $1`, [inv.body.id]);
+    const { syncAdSchedules } = await import('../src/modules/ads.js');
+    await syncAdSchedules();
+    i = (await sa.get(`/api/admin/invoices/${inv.body.id}`)).body.invoice;
+    expect(i.status).toBe('overdue');
+    await sa.post(`/api/admin/invoices/${inv.body.id}/collections`, { amount: '100', collectedOn: '2026-10-02', method: 'cash', collectedBy: 'المحاسب' });
+    expect((await sa.get(`/api/admin/invoices/${inv.body.id}`)).body.invoice.status).toBe('overdue');
+  });
+
   it('advertising funds are fully separate from association funds', async () => {
     const fk = (await pool.query(`SELECT conrelid::regclass::text AS t, confrelid::regclass::text AS r FROM pg_constraint WHERE contype = 'f'
       AND conrelid::regclass::text LIKE 'ad%'`)).rows;
