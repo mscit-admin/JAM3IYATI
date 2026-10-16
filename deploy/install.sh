@@ -250,8 +250,47 @@ fi
 
 # ── 8. build & start ─────────────────────────────────────────────────────────
 bold "6) البناء والتشغيل / Build & start (first build takes several minutes)"
+# Leftover containers from an earlier/partial run cause "container name already in use".
+# Removing containers is safe: all data lives in named volumes, which are kept.
+OLD_CONTAINERS="$(docker ps -aq --filter 'name=^jam3iyati-' || true)"
+if [ -n "$OLD_CONTAINERS" ]; then
+  info "Removing previous Jam3iyati containers (data volumes are kept)…"
+  docker rm -f $OLD_CONTAINERS >/dev/null
+fi
+if docker volume inspect jam3iyati_pgdata >/dev/null 2>&1; then
+  warn "An existing database volume (jam3iyati_pgdata) was found from a previous installation."
+  ask WIPE_DB "حذف قاعدة البيانات والملفات السابقة والبدء من جديد؟ (كل البيانات ستُحذف) / Delete the previous database and files and start fresh? ALL DATA WILL BE LOST (yes/no)" "no" "" '^(yes|no)$' "type yes or no"
+  if [ "$WIPE_DB" = "yes" ]; then
+    docker volume rm jam3iyati_pgdata jam3iyati_storage >/dev/null 2>&1 || true
+    info "Previous database and files deleted."
+  else
+    info "Keeping the existing database; its password will be synchronised with deploy/.env."
+  fi
+fi
 "${COMPOSE[@]}" up -d --build
 
+# PostgreSQL only applies POSTGRES_PASSWORD when the volume is first created. Keep the existing
+# volume in sync with deploy/.env (local socket connections inside the db container are trusted).
+for i in $(seq 1 30); do
+  "${COMPOSE[@]}" exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && break
+  sleep 2
+done
+if "${COMPOSE[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \
+     -c "ALTER USER \"$POSTGRES_USER\" WITH PASSWORD '$POSTGRES_PASSWORD';" >/dev/null 2>&1; then
+  info "Database password synchronised."
+  "${COMPOSE[@]}" restart backend >/dev/null
+else
+  warn "Could not update the database password (the existing volume may use a different DB username)."
+  warn "Either re-run and choose to delete the old database, or set POSTGRES_USER/POSTGRES_PASSWORD in deploy/.env to the old values."
+fi
+
+sleep 3
+if [ "$(docker inspect -f '{{.State.Running}}' jam3iyati-caddy-1 2>/dev/null)" != "true" ]; then
+  docker logs jam3iyati-caddy-1 2>&1 | tail -5 || true
+  warn "The web server (Caddy) is not running. Most likely port $HTTP_PORT or $HTTPS_PORT is already used on this server:"
+  ss -ltnp 2>/dev/null | grep -E ":($HTTP_PORT|$HTTPS_PORT) " || true
+  die "Free those ports (e.g. systemctl stop nginx apache2) or re-run the installer with other ports."
+fi
 info "Waiting for the backend to become healthy…"
 for i in $(seq 1 60); do
   if "${COMPOSE[@]}" exec -T backend node -e "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then ok=1; break; fi
