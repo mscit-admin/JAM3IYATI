@@ -43,8 +43,8 @@ export function StatCard({ label, value, money, icon, tone = 'neutral', hint, hr
         <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
         {icon && <span className={cn('flex h-8 w-8 items-center justify-center rounded-lg', tones[tone])} aria-hidden>{icon}</span>}
       </div>
-      <div className="mt-2 text-xl font-extrabold tabular-nums text-slate-900 dark:text-white" dir={money ? 'ltr' : undefined} style={money ? { textAlign: 'right' } : undefined}>
-        {money && typeof value === 'string' ? <>{formatAmount(value)} <span className="text-sm font-semibold text-slate-500">{CURRENCY}</span></> : value}
+      <div className="mt-2 text-xl font-extrabold tabular-nums text-slate-900 dark:text-white" data-money={money || undefined}>
+        {money && typeof value === 'string' ? <><span dir="ltr">{formatAmount(value)}</span> <span className="text-sm font-semibold text-slate-500">{CURRENCY}</span></> : value}
       </div>
       {hint && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</div>}
     </>
@@ -66,8 +66,8 @@ export function FinancialSummary({ rows, className }: { rows: SummaryRow[]; clas
             {r.hint && <span className="block text-xs text-slate-400">{r.hint}</span>}
           </dt>
           <dd className={cn('text-left tabular-nums', r.emphasis ? 'text-base font-extrabold' : 'text-sm font-bold',
-            r.tone === 'danger' ? 'text-rose-600 dark:text-rose-400' : r.tone === 'success' ? 'text-emerald-600 dark:text-emerald-400' : r.tone === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white')} dir="ltr">
-            {r.money === false ? r.value ?? '—' : <>{formatAmount(r.value)} <span className="text-xs font-semibold text-slate-500">{CURRENCY}</span></>}
+            r.tone === 'danger' ? 'text-rose-600 dark:text-rose-400' : r.tone === 'success' ? 'text-emerald-600 dark:text-emerald-400' : r.tone === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white')}>
+            {r.money === false ? r.value ?? '—' : <><span dir="ltr">{formatAmount(r.value)}</span> <span className="text-xs font-semibold text-slate-500">{CURRENCY}</span></>}
           </dd>
         </div>
       ))}

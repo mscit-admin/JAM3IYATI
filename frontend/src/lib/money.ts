@@ -56,7 +56,8 @@ export function formatAmount(s: string | bigint | null | undefined): string {
 export const CURRENCY = 'د.ل';
 export function formatMoney(s: string | bigint | null | undefined): string {
   if (s === null || s === undefined || s === '') return '—';
-  return `${formatAmount(s)} ${CURRENCY}`;
+  // RTL isolate: number on the right, currency on the left, regardless of the surrounding direction.
+  return `\u2067${formatAmount(s)} ${CURRENCY}\u2069`;
 }
 
 /** Integer percentage (0-100, two decimals) computed with bigint math. */

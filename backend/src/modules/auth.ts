@@ -9,7 +9,14 @@ import { audit } from '../lib/audit.js';
 
 export const SESSION_COOKIE = 'j3_session';
 
-const phone = z.string().trim().transform((s) => s.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\+?[0-9]{8,15}$/, 'رقم الهاتف غير صالح'));
+/** Platform setting `minPasswordLength` (≥10, enforced by the schema) tightens the policy further. */
+async function enforcePasswordPolicy(pw: string) {
+  const r = await one(pool, `SELECT value FROM platform_settings WHERE key = 'minPasswordLength'`);
+  const min = Math.max(10, Number(r?.value ?? 10));
+  if (pw.length < min) throw badRequest('WEAK_PASSWORD', `كلمة المرور يجب أن تكون ${min} أحرف على الأقل`);
+}
+
+export const phone = z.string().trim().transform((s) => s.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\+?[0-9]{8,15}$/, 'رقم الهاتف غير صالح'));
 const password = z.string().min(10, 'كلمة المرور يجب أن تكون 10 أحرف على الأقل').max(128)
   .refine((p) => /[A-Za-z؀-ۿ]/.test(p) && /\d/.test(p), 'يجب أن تحتوي كلمة المرور على حروف وأرقام');
 
@@ -79,6 +86,7 @@ export default async function authRoutes(app: FastifyInstance) {
 
   app.post('/auth/register', strict, async (req, reply) => {
     const d = parse(registerSchema, req.body);
+    await enforcePasswordPolicy(d.password);
     const pwHash = await hashPassword(d.password);
     let user;
     try {
@@ -162,6 +170,7 @@ export default async function authRoutes(app: FastifyInstance) {
   app.post('/auth/password/reset', strict, async (req) => {
     const d = parse(z.object({ phone, code: z.string().regex(/^\d{6}$/), password, confirmPassword: z.string() })
       .refine((x) => x.password === x.confirmPassword, { message: 'كلمتا المرور غير متطابقتين', path: ['confirmPassword'] }), req.body);
+    await enforcePasswordPolicy(d.password);
     const u = await one(pool, `SELECT id FROM users WHERE phone = $1`, [d.phone]);
     if (!u || !(await consumeCode(u.id, 'reset_password', d.code))) throw badRequest('INVALID_CODE', 'الرمز غير صحيح أو منتهي الصلاحية');
     await pool.query(`UPDATE users SET password_hash = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1`, [u.id, await hashPassword(d.password)]);
@@ -191,6 +200,7 @@ export default async function authRoutes(app: FastifyInstance) {
     const u = requireUser(req);
     const d = parse(z.object({ currentPassword: z.string(), password, confirmPassword: z.string() })
       .refine((x) => x.password === x.confirmPassword, { message: 'كلمتا المرور غير متطابقتين', path: ['confirmPassword'] }), req.body);
+    await enforcePasswordPolicy(d.password);
     const row = await one(pool, `SELECT password_hash FROM users WHERE id = $1`, [u.id]);
     if (!(await verifyPassword(d.currentPassword, row.password_hash))) throw unauthorized('كلمة المرور الحالية غير صحيحة');
     await pool.query(`UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, [u.id, await hashPassword(d.password)]);

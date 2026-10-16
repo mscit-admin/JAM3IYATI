@@ -46,7 +46,7 @@ export function DonutChart({ segments, label, center }: { segments: { label: str
           acc += pct;
           return el;
         })}
-        {center && <text x="21" y="21" textAnchor="middle" dominantBaseline="central" className="rotate-90 fill-slate-900 text-[6px] font-bold dark:fill-white" transform="rotate(90 21 21)">{center}</text>}
+        {center && <text x="21" y="21" textAnchor="middle" dominantBaseline="central" className="fill-slate-900 text-[6px] font-bold dark:fill-white" transform="rotate(90 21 21)">{center}</text>}
       </svg>
       <figcaption className="w-full space-y-1.5 text-sm">
         {segments.map((s, i) => (

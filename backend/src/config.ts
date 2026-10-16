@@ -29,5 +29,6 @@ export const config = {
     apiKey: process.env.LIVEKIT_API_KEY ?? '',
     apiSecret: process.env.LIVEKIT_API_SECRET ?? '',
   },
+  trustProxy: process.env.TRUST_PROXY ?? 'loopback,uniquelocal',
   exposeDevCodes: !isProd && process.env.EXPOSE_DEV_CODES !== 'false',
 };

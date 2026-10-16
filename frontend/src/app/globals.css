@@ -14,5 +14,7 @@
   @page { size: A4; margin: 14mm; }
   html, body { background: #fff !important; color: #000 !important; }
   .no-print { display: none !important; }
-  .print-area { box-shadow: none !important; border: 0 !important; }
+  .print-area { box-shadow: none !important; border: 0 !important; padding: 0 !important; }
+  .print-area, .print-area * { color: #000 !important; }
+  .print-area .bg-slate-50, .print-area .bg-brand-50 { background: #f1f5f9 !important; }
 }

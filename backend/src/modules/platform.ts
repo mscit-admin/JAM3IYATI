@@ -6,6 +6,7 @@ import { hashPassword, randomToken } from '../lib/crypto.js';
 import { audit } from '../lib/audit.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { formatMoney } from '../lib/money.js';
+import { phone } from './auth.js';
 
 const SETTINGS_SCHEMA = z.object({
   platformName: z.string().trim().min(2).max(80).optional(),
@@ -47,7 +48,7 @@ export default async function platformRoutes(app: FastifyInstance) {
   // Creates an account with a random one-time password that is shown once; the user must reset it.
   app.post('/admin/users', async (req, reply) => {
     const u = requireSuperAdmin(req);
-    const d = parse(z.object({ fullName: z.string().trim().min(3).max(120), phone: z.string().regex(/^\+?[0-9]{8,15}$/), email: z.string().email().optional() }), req.body);
+    const d = parse(z.object({ fullName: z.string().trim().min(3).max(120), phone, email: z.string().email().optional() }), req.body);
     const tempPassword = `${randomToken(9)}9a`;
     try {
       const r = await one(pool, `INSERT INTO users(full_name, phone, email, password_hash) VALUES ($1,$2,$3,$4) RETURNING id`, [d.fullName, d.phone, d.email ?? null, await hashPassword(tempPassword)]);

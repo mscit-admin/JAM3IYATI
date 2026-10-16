@@ -550,9 +550,11 @@ export default async function adRoutes(app: FastifyInstance) {
   });
 
   app.get('/ads/:id/banner', async (req, reply) => {
-    requireUser(req);
+    const u = requireUser(req);
     const { id } = parse(z.object({ id: uuid }), req.params);
-    const r = await one(pool, `SELECT banner_key, banner_mime FROM advertisements WHERE id = $1 AND banner_key IS NOT NULL`, [id]);
+    // Ordinary users can only fetch banners of currently servable ads; drafts/cancelled/expired stay private.
+    const r = await one(pool, `SELECT banner_key, banner_mime FROM advertisements WHERE id = $1 AND banner_key IS NOT NULL
+      AND ($2 OR (contract_approved_at IS NOT NULL AND publication_status IN ('scheduled','active') AND starts_at <= now() AND ends_at > now()))`, [id, u.isSuperAdmin]);
     if (!r) throw notFound();
     reply.header('Cache-Control', 'private, max-age=300');
     reply.header('Content-Type', r.banner_mime);

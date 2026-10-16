@@ -23,7 +23,8 @@ import liveRoutes from './modules/live.js';
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({
     logger: opts.logger ? { level: config.isProd ? 'info' : 'debug', redact: ['req.headers.cookie', 'req.headers.authorization'] } : false,
-    trustProxy: true,
+    // Only trust X-Forwarded-For from known proxy hops (Caddy / Next.js on private networks), never from clients.
+    trustProxy: config.trustProxy,
     bodyLimit: 256 * 1024,
   });
 

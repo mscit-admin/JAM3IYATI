@@ -72,4 +72,7 @@ Restore drill: monthly, restore the latest backup into a scratch database, run `
 
 ## 6. Known environment limitation during development
 
-The container images were written and the compose file and Caddyfile validated (`docker compose config`, `caddy validate`), and the backend image's Node build stage succeeded, but the full image build could not complete in the development sandbox because its egress policy blocks the Debian package mirror (`apt-get install chromium` returned 403). Build the images in CI or on the target host.
+* Frontend image: built and smoke-tested (`/login` 200, manifest served).
+* Backend image: Node build stage succeeded, but the runtime stage could not complete in the development sandbox because its egress policy blocks the Debian package mirror (`apt-get install chromium` returned 403). Build it in CI or on the target host.
+* Compose file and Caddyfile validated (`docker compose config`, `caddy validate`). The full stack was not started end-to-end in Docker.
+* `TRUST_PROXY` (default `loopback,uniquelocal`) controls which hops may set `X-Forwarded-For`; keep the backend reachable only through Caddy/Next on the private network.

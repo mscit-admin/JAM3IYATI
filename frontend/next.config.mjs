@@ -4,9 +4,14 @@ const backend = process.env.BACKEND_URL ?? 'http://localhost:4000';
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Socket.IO uses "/api/socket.io/?EIO=…" (trailing slash); don't let Next redirect it away.
+  skipTrailingSlashRedirect: true,
   async rewrites() {
     // Same-origin API: the httpOnly session cookie set by the backend is first-party for the app.
-    return [{ source: '/api/:path*', destination: `${backend}/api/:path*` }];
+    return [
+      { source: '/api/socket.io/', destination: `${backend}/api/socket.io/` },
+      { source: '/api/:path*', destination: `${backend}/api/:path*` },
+    ];
   },
   async headers() {
     return [

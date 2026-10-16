@@ -41,7 +41,7 @@ describe('Full draw', () => {
     expect(v.status).toBe(200);
     expect(sha256(v.body.snapshotText)).toBe(v.body.snapshotHash);
     const recomputed = seededShuffle(v.body.snapshot.map((p: any) => p.slotId), Buffer.from(v.body.seedHex, 'hex'));
-    expect(recomputed).toEqual(v.body.results.map((r: any) => r.slot_id));
+    expect(recomputed).toEqual(v.body.results.map((r: any) => r.slotId));
     expect(verificationRef(sid, v.body.snapshotHash, v.body.seedHex, recomputed)).toBe(v.body.verificationRef);
   });
 

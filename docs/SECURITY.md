@@ -18,6 +18,7 @@
 | V5 Validation | zod schemas on all bodies/queries/params; money regex with ≤3 decimals; dates; enums; length limits | all modules | ✅ |
 | V5 | Parameterised SQL everywhere (`pg` placeholders); no string-built SQL from input | all modules | review |
 | V5 | Output encoding: React escaping on the client; `escapeHtml` for server-rendered PDF HTML; CSV/XLSX formula-injection neutralisation | `lib/pdf.ts`, `reports.ts` | ✅ |
+| V12 Ads | Banner images of draft/cancelled/expired ads are visible to the super admin only | `ads.ts` | ✅ |
 | V12 Files | Magic-byte sniffing (JPEG/PNG/WebP/HEIC/PDF), size limits, random storage keys, private directory (0700/0600), never web-served, `nosniff`, `no-store`, attachment disposition for non-images; evidence access audited | `lib/storage.ts`, `payments.ts` | ✅ |
 | V13 API | CSRF: custom header `X-Requested-With: jam3iyati` required on all state-changing requests + Origin allow-list + SameSite cookies + CORS allow-list | `app.ts` | ✅ |
 | V11 Business logic | Row locks, SERIALIZABLE draws, unique constraints, idempotency keys, append-only triggers (ledger, audit, draw results, votes, ad contracts, ad collections) | DB + modules | ✅ |
@@ -25,6 +26,7 @@
 | V7 Errors | Generic 500 message; no stack traces or SQL to clients; stable error codes | `app.ts` | review |
 | V14 Config | Helmet: CSP `default-src 'none'` for API responses, `nosniff`, frame-ancestors none, HSTS in production; Caddy adds HSTS/X-Frame-Options/Referrer-Policy/Permissions-Policy | `app.ts`, `deploy/Caddyfile` | ✅ (API headers) |
 | V14 | No default credentials: first super admin created from env; production refuses to start without `APP_SECRET` ≥32 chars and `DATABASE_URL`; demo seeding refused in production | `config.ts`, `seed.ts`, `server.ts` | review |
+| Proxy trust | `X-Forwarded-For` honoured only from loopback/private-network hops (`TRUST_PROXY`), so clients cannot spoof their IP to evade rate limits or falsify audit IPs | `app.ts`, `config.ts` | ✅ |
 | Rate limiting | Global 300/min/IP; 10/min on login/register/verify/reset; tighter limits on uploads, ballots, reminders | `app.ts`, modules | ✅ |
 | V9 Transport | HTTPS via Caddy (automatic certificates), HSTS preload header | `deploy/` | not tested here |
 | Backups | Encrypted (AES-256, PBKDF2 200k) `pg_dump` + storage tarball, SHA-256 manifest, retention; restore verified | `deploy/scripts` | ✅ |

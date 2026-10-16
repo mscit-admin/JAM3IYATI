@@ -228,7 +228,7 @@ export default async function drawRoutes(app: FastifyInstance) {
     if (!v || v.associationId !== id) throw notFound();
     if (v.status !== 'completed') throw conflict('NOT_COMPLETED', 'بيانات التحقق متاحة بعد اكتمال القرعة');
     const s = await one(pool, `SELECT participant_snapshot, snapshot_text FROM draw_sessions WHERE id = $1`, [sid]);
-    const results = await many(pool, `SELECT slot_id, round_no, reveal_order FROM draw_results WHERE session_id = $1 ORDER BY reveal_order`, [sid]);
+    const results = await many(pool, `SELECT slot_id AS "slotId", round_no AS "roundNo", reveal_order AS "revealOrder" FROM draw_results WHERE session_id = $1 ORDER BY reveal_order`, [sid]);
     return {
       algorithm: 'HMAC-SHA256 counter stream (key = seed, msg = "jam3iyati-draw:<n>"), 32-bit rejection sampling, Fisher–Yates from last index',
       snapshot: (JSON.parse(s.snapshot_text) as SnapshotEntry[]).map((p) => ({ slotId: p.slotId, slotNo: p.slotNo, fullName: p.fullName })),
