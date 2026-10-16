@@ -1,0 +1,30 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), payment=(), camera=(self), microphone=(self)"
+		-Server
+	}
+
+	# API + Socket.IO (WebSocket upgrade handled automatically)
+	handle /api/* {
+		reverse_proxy backend:4000 {
+			header_up X-Forwarded-Proto {scheme}
+		}
+		request_body {
+			max_size 10MB
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
