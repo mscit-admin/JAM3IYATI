@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+out/
+storage/
+*.log
+.env
+.env.*
+!.env.example
+coverage/
+test-results/
+playwright-report/
