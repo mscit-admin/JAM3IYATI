@@ -6,7 +6,11 @@ test.describe('invitation sharing (manager)', () => {
 
   test('invite card shows a QR code and prepares WhatsApp messages', async ({ page }) => {
     // Record window.open instead of leaving the app (wa.me is an external site).
-    await page.addInitScript(() => { (window as any).__opened = []; window.open = ((u: string) => { (window as any).__opened.push(u); return null; }) as any; });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __opened: string[]; open: (u: string) => null };
+      w.__opened = [];
+      w.open = (u: string) => { w.__opened.push(u); return null; };
+    });
     const mine = await apiJson<{ associations: { id: string; name: string }[] }>(page.request, '/api/me/associations');
     const a = mine.associations.find((x) => x.name === 'جمعية موظفي المستشفى')!;
     await page.goto(`/associations/${a.id}`);
@@ -22,7 +26,7 @@ test.describe('invitation sharing (manager)', () => {
     await page.getByTestId('whatsapp-share').click();
     await box.getByLabel('أو أرسل مباشرة إلى رقم واتساب').fill('091 234 5678');
     await box.getByRole('button', { name: 'إرسال', exact: true }).click();
-    const opened: string[] = await page.evaluate(() => (window as any).__opened);
+    const opened: string[] = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
     expect(opened).toHaveLength(2);
     expect(opened[0]).toMatch(/^https:\/\/wa\.me\/\?text=/);
     expect(opened[1]).toMatch(/^https:\/\/wa\.me\/218912345678\?text=/);
@@ -30,6 +34,8 @@ test.describe('invitation sharing (manager)', () => {
     expect(text).toContain('جمعية موظفي المستشفى');
     expect(text).toContain('/join/HOSP2026');
     expect(text).toContain('رمز الدعوة: HOSP2026');
+    expect(text).not.toMatch(/[\u2066-\u2069]/); // no invisible bidi marks in the plain-text message
+    expect(text).toMatch(/\n(https?:\/\/\S+\/join\/HOSP2026)\n/); // link alone on its own line
     await expectNoHorizontalOverflow(page);
   });
 });

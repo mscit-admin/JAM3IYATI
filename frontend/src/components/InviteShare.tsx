@@ -18,14 +18,21 @@ export function toWhatsAppNumber(raw: string): string | null {
   return /^\d{9,15}$/.test(d) ? d : null;
 }
 
+/** Plain-text money for messages: drops the invisible bidi-isolation marks used for on-screen RTL layout. */
+const plainMoney = (m: string) => formatMoney(m).replace(/[\u2066-\u2069\u200e\u200f]/g, '');
+
 export function inviteMessage(p: Props, link: string) {
+  const site = link.replace(/\/join\/.*$/, '');
   return [
     'السلام عليكم،',
     `أدعوك للانضمام إلى جمعية "${p.name}" على منصة جمعيتي.`,
-    `القسط الشهري: ${formatMoney(p.contribution)} — مبلغ الاستلام: ${formatMoney(p.expectedPayout)} (${p.slotsCount} حصة)`,
+    `القسط الشهري: ${plainMoney(p.contribution)} — مبلغ الاستلام: ${plainMoney(p.expectedPayout)} (${p.slotsCount} حصة)`,
     '',
-    `رابط الانضمام: ${link}`,
-    `أو أدخل رمز الدعوة: ${p.inviteCode}`,
+    'رابط الانضمام:',
+    link, // alone on its line: messaging apps detect links more reliably that way
+    '',
+    `رمز الدعوة: ${p.inviteCode}`,
+    `إن لم يفتح الرابط: انسخه والصقه في المتصفح، أو ادخل ${site} ثم «جمعياتي» وأدخل رمز الدعوة.`,
   ].join('\n');
 }
 
