@@ -33,3 +33,21 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export function randomPhone() {
   return `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
 }
+
+/**
+ * Test-data hygiene: the association manager rejects the member's leftover *test* submissions so the
+ * payment flow always has a payable obligation (repeated runs otherwise leave them pending forever).
+ */
+export async function clearPendingTestPayments(baseURL: string | undefined, associationId: string) {
+  const { request } = await import('@playwright/test');
+  const admin = await request.newContext({ baseURL, storageState: authFile('admin') });
+  try {
+    const r = await (await admin.get(`/api/associations/${associationId}/payments?status=pending`)).json() as { payments?: { id: string; member?: { phone: string } }[] };
+    for (const p of r.payments ?? []) {
+      if (p.member?.phone !== PHONES.member) continue;
+      await admin.post(`/api/associations/${associationId}/payments/${p.id}/review`, { data: { action: 'reject', note: 'تنظيف بيانات الاختبار الآلي' }, headers: H });
+    }
+  } finally {
+    await admin.dispose();
+  }
+}

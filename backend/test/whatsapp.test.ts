@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { getApp, createUser } from './helpers.js';
+import { getApp, createUser, assignPlan } from './helpers.js';
 import { pool } from '../src/lib/db.js';
 import { config } from '../src/config.js';
 import { toWhatsAppNumber } from '../src/modules/whatsapp.js';
@@ -48,6 +48,12 @@ describe('WhatsApp Business invitations', () => {
     const created = await owner.post('/api/associations', { name: 'جمعية واتساب', contribution: '1000', slotsCount: 10, startDate: '2027-03-05', dueDay: 5, drawMethod: 'full', status: 'registration_open', adminSlots: 1 });
     const id = created.body.association.id, code = created.body.association.inviteCode;
 
+    // Free plan: official WhatsApp invitations are not included.
+    configure();
+    const blocked = await owner.post(`/api/associations/${id}/invitations/whatsapp`, { phones: ['0912345678'] });
+    expect(blocked.body.error.code).toBe('PLAN_LIMIT_WHATSAPP');
+    await assignPlan(await createUser('مدير المنصة', { superAdmin: true }), owner.user.id, 'basic');
+    Object.assign(config.whatsapp, { token: '', phoneNumberId: '' });
     // Not configured → clear 503, nothing sent.
     expect((await owner.post(`/api/associations/${id}/invitations/whatsapp`, { phones: ['0912345678'] })).status).toBe(503);
     configure();

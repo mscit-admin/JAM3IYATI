@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { Association } from '@/lib/types';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -45,7 +46,7 @@ export default function CreateMyAssociationPage() {
   return (
     <div>
       <PageHeader title="إنشاء جمعية" subtitle="ستكون مدير الجمعية، ويمكنك المشاركة فيها بحصة" back="/associations" />
-      {formErr && <Alert tone="danger" className="mb-4">{formErr}</Alert>}
+      {formErr && <Alert tone="danger" className="mb-4">{formErr}{formErr.includes('باقتي') && <> <Link href="/plan" className="font-bold underline">عرض الباقات</Link></>}</Alert>}
       <AssociationForm value={v} onChange={setV} errors={errors} extra={
         <div className="space-y-4">
           <Input label="حصصي في الجمعية" type="number" inputMode="numeric" min={0} max={10} value={mySlots} onChange={(e) => setMySlots(e.target.value)} error={errors.adminSlots}

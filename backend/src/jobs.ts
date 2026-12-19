@@ -5,6 +5,7 @@ import { todayTripoli } from './lib/time.js';
 import { syncAdSchedules } from './modules/ads.js';
 import { closeExpiredVotes } from './modules/governance.js';
 import { sessionView } from './modules/draws.js';
+import { syncSubscriptions } from './modules/plans.js';
 
 async function once(key: string) {
   const r = await pool.query(`INSERT INTO job_runs(key) VALUES ($1) ON CONFLICT DO NOTHING`, [key]);
@@ -20,6 +21,7 @@ export async function runJobs(log: (m: string) => void = () => {}) {
     try {
       const today = todayTripoli();
       const ads = await syncAdSchedules();
+      await syncSubscriptions(pool, once);
       await closeExpiredVotes();
       const od = await pool.query(`UPDATE contributions SET status = 'overdue', updated_at = now() WHERE due_date < $1::date AND amount_paid_minor < amount_due_minor
         AND status IN ('unpaid','partially_paid')`, [today]);

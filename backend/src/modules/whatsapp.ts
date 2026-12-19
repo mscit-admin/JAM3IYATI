@@ -7,6 +7,7 @@ import { parse, requireUser, requireMembership, uuid } from '../lib/http.js';
 import { formatMoney } from '../lib/money.js';
 import { audit } from '../lib/audit.js';
 import { AppError, badRequest, conflict } from '../lib/errors.js';
+import { assertWhatsappQuota } from './plans.js';
 
 /**
  * WhatsApp Business Platform (Cloud API) integration.
@@ -80,6 +81,8 @@ export default async function whatsappRoutes(app: FastifyInstance) {
     const d = parse(z.object({ phones: z.array(z.string().max(30)).min(1).max(50) }), req.body);
     const a = await one(pool, `SELECT id, name, status, contribution_minor, slots_count, invite_code, roster_locked_at FROM associations WHERE id = $1`, [id]);
     if (a.status !== 'registration_open' || a.roster_locked_at) throw conflict('REGISTRATION_CLOSED', 'افتح التسجيل في الجمعية قبل إرسال الدعوات');
+    const valid = new Set(d.phones.map(toWhatsAppNumber).filter((x): x is string => !!x));
+    await assertWhatsappQuota(pool, u, valid.size);
     const results: { input: string; to: string | null; status: 'accepted' | 'failed' | 'invalid' | 'duplicate'; error?: string }[] = [];
     const seen = new Set<string>();
     for (const raw of d.phones) {

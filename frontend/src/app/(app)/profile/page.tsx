@@ -102,6 +102,7 @@ export default function ProfilePage() {
           {user.isSuperAdmin && <Badge tone="brand">مدير المنصة</Badge>}
         </div>
         {!user.phoneVerified && <Alert tone="warning" className="mt-3">لم يتم تأكيد رقم هاتفك بعد. <Link href="/verify" className="font-bold underline">تفعيل الآن</Link></Alert>}
+        <Link href="/plan" className="mt-3 me-4 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 dark:text-brand-300" data-testid="my-plan-link">باقتي وحدود الحساب</Link>
         {user.isSuperAdmin && <Link href="/admin" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 dark:text-brand-300"><ShieldCheck className="h-4 w-4" />لوحة إدارة المنصة</Link>}
       </Card>
 

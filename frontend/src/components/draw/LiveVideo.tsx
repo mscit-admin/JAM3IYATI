@@ -23,7 +23,7 @@ export function LiveVideo({ associationId, sessionId, isAdmin }: { associationId
   const start = async () => {
     setState('connecting'); setMsg(null);
     try {
-      const t = await api<{ url: string; token: string; canPublish: boolean }>(`/associations/${associationId}/draws/${sessionId}/live-token`, { method: 'POST' });
+      const t = await api<{ url: string; token: string; canPublish: boolean; broadcastBlocked?: string }>(`/associations/${associationId}/draws/${sessionId}/live-token`, { method: 'POST' });
       // Untested path: requires a reachable LiveKit server.
       const lk = await import('livekit-client');
       const r = new lk.Room({ adaptiveStream: true, dynacast: true });
@@ -35,6 +35,7 @@ export function LiveVideo({ associationId, sessionId, isAdmin }: { associationId
         }
       });
       r.on(lk.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach((el) => el.remove()); });
+      if (t.broadcastBlocked) setMsg(t.broadcastBlocked);
       await r.connect(t.url, t.token);
       room.current = r;
       if (t.canPublish && isAdmin) {

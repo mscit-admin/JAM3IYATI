@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authFile, expectNoHorizontalOverflow, FIXTURE_RECEIPT, friendsAssociation, apiJson } from './helpers';
+import { authFile, expectNoHorizontalOverflow, FIXTURE_RECEIPT, friendsAssociation, apiJson, clearPendingTestPayments } from './helpers';
 
 test.use({ storageState: authFile('member') });
 
@@ -23,6 +23,7 @@ test('association dashboard shows aggregate collection only (no unpaid member li
 
 test('my contributions → submit payment with receipt image (mobile)', async ({ page }) => {
   const a = await friendsAssociation(page.request);
+  await clearPendingTestPayments(test.info().project.use.baseURL, a.id);
   await page.goto(`/associations/${a.id}/my/contributions`);
   await expect(page.getByTestId('contributions')).toBeVisible();
   await page.getByRole('link', { name: 'دفع وإرفاق الإيصال' }).first().click();

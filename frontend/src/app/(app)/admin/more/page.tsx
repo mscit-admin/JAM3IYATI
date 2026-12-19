@@ -32,6 +32,8 @@ export default function AdminMore() {
       </ul>
       <SectionTitle>المنصة</SectionTitle>
       <ul className="space-y-2.5">
+        <Item href="/admin/plans" icon={<Tag className={ic} />} title="الباقات" desc="حدود الحسابات وأسعار الاشتراك" />
+        <Item href="/admin/subscriptions" icon={<Wallet className={ic} />} title="الاشتراكات" desc="تفعيل الباقات بعد الدفع والإيرادات" />
         <Item href="/admin/associations" icon={<Building2 className={ic} />} title="الجمعيات" desc="إنشاء وتعديل وتعيين المدراء" />
         <Item href="/admin/settings" icon={<Settings className={ic} />} title="الإعدادات وحالة النظام" desc="إعدادات المنصة والخدمات" />
         <Item href="/admin/audit" icon={<History className={ic} />} title="سجل التدقيق" desc="جميع العمليات الحساسة" />

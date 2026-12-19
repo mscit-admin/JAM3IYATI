@@ -20,6 +20,7 @@ import notificationRoutes from './modules/notifications.js';
 import platformRoutes from './modules/platform.js';
 import liveRoutes from './modules/live.js';
 import whatsappRoutes from './modules/whatsapp.js';
+import planRoutes from './modules/plans.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({
@@ -77,7 +78,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   app.get('/api/health', async () => ({ ok: true }));
 
   await app.register(async (api) => {
-    for (const r of [authRoutes, associationRoutes, membershipRoutes, paymentRoutes, drawRoutes, governanceRoutes, payoutRoutes, adRoutes, reportRoutes, notificationRoutes, platformRoutes, liveRoutes, whatsappRoutes]) {
+    for (const r of [authRoutes, associationRoutes, membershipRoutes, paymentRoutes, drawRoutes, governanceRoutes, payoutRoutes, adRoutes, reportRoutes, notificationRoutes, platformRoutes, liveRoutes, whatsappRoutes, planRoutes]) {
       await api.register(r);
     }
   }, { prefix: '/api' });

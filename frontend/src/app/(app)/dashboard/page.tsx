@@ -24,7 +24,7 @@ type DashAssoc = {
 };
 type Ref = { id: string; associationId: string; associationName: string };
 type Dash = {
-  summary: { isPlatformAdmin?: boolean; managedCount: number; participatingCount: number; pendingApplications: number; myCurrentDue: string; myOverdue: string; myPaidTotal: string; nextDueDate: string | null; canCreateAssociations: boolean };
+  summary: { isPlatformAdmin?: boolean; plan?: { name: string; maxOpenAssociations: number | null }; managedCount: number; participatingCount: number; pendingApplications: number; myCurrentDue: string; myOverdue: string; myPaidTotal: string; nextDueDate: string | null; canCreateAssociations: boolean };
   associations: DashAssoc[];
   actions: {
     votes: (Ref & { title: string; closesAt: string })[];
@@ -69,7 +69,8 @@ export default function MyDashboard() {
       {loading && !data ? <PageSkeleton /> : error ? <ErrorState error={error} onRetry={reload} /> : data && (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="جمعيات أديرها" value={data.summary.managedCount} icon={<Crown className="h-4 w-4" />} tone="brand" hint={adminQueue ? `${adminQueue} بانتظار إجراء منك` : undefined} />
+            <StatCard label="جمعيات أديرها" value={data.summary.managedCount} icon={<Crown className="h-4 w-4" />} tone="brand" href="/plan"
+              hint={adminQueue ? `${adminQueue} بانتظار إجراء منك` : !data.summary.isPlatformAdmin && data.summary.plan ? `باقة «${data.summary.plan.name}»: حتى ${data.summary.plan.maxOpenAssociations ?? '∞'} مفتوحة` : undefined} />
             <StatCard label="جمعيات أشارك فيها" value={data.summary.participatingCount} icon={<Users className="h-4 w-4" />} tone="success" />
             <StatCard label="مستحق عليّ الآن" value={data.summary.myCurrentDue} money icon={<Wallet className="h-4 w-4" />} tone="neutral"
               hint={data.summary.nextDueDate ? `أقرب استحقاق ${fmtDate(data.summary.nextDueDate)}` : undefined} />

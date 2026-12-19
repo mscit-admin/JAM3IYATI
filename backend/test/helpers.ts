@@ -124,3 +124,12 @@ export async function recipientOf(w: World, roundNo: number) {
   const r = await one(pool, `SELECT s.user_id FROM rounds r JOIN participation_slots s ON s.id = r.recipient_slot_id WHERE r.association_id = $1 AND r.round_no = $2`, [w.associationId, roundNo]);
   return [w.admin, ...w.members].find((c) => c.user.id === r.user_id)!;
 }
+
+/** Platform admin assigns a plan (by code) to a user. */
+export async function assignPlan(superAdmin: Client, userId: string, code: string, extra: Record<string, unknown> = {}) {
+  const plans = await superAdmin.get('/api/admin/plans');
+  const plan = plans.body.plans.find((p: any) => p.code === code);
+  const r = await superAdmin.post('/api/admin/subscriptions', { userId, planId: plan.id, ...extra });
+  if (r.status !== 201) throw new Error('assign plan failed ' + JSON.stringify(r.body));
+  return r.body.id as string;
+}

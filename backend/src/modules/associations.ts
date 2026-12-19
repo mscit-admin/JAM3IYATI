@@ -9,6 +9,7 @@ import { Notifier } from '../lib/notify.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { addMonthsDate, todayTripoli } from '../lib/time.js';
 import { emitToAssociation } from '../lib/realtime.js';
+import { assertCanManageAnother, assertSlotsAllowed, effectivePlan, planDto } from './plans.js';
 
 export const DEFAULT_VOTING_POLICY = {
   quorumPct: 50,          // % of eligible voters that must cast a ballot (abstentions count toward quorum)
@@ -271,15 +272,13 @@ export default async function associationRoutes(app: FastifyInstance) {
   });
 
   // Any signed-in user can create an association; the creator becomes its manager.
-  app.post('/associations', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/associations', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const u = requireUser(req);
     const d = parse(createSchema, req.body);
-    if (!u.isSuperAdmin) {
-      if (!(await platformSetting(pool, 'usersCanCreateAssociations', true))) throw forbidden('إنشاء الجمعيات متاح حالياً لإدارة المنصة فقط');
-      const max = Number(await platformSetting(pool, 'maxAssociationsPerUser', 10));
-      const mine = await one(pool, `SELECT count(*)::int AS n FROM associations WHERE created_by = $1 AND status NOT IN ('completed','archived')`, [u.id]);
-      if (mine.n >= max) throw conflict('ASSOCIATION_LIMIT', `وصلت إلى الحد الأقصى للجمعيات المفتوحة التي يمكنك إنشاؤها (${max})`);
-    }
+    if (!u.isSuperAdmin && !(await platformSetting(pool, 'usersCanCreateAssociations', true))) throw forbidden('إنشاء الجمعيات متاح حالياً لإدارة المنصة فقط');
+    // Plan limits (platform admins are unlimited).
+    await assertCanManageAnother(pool, u);
+    await assertSlotsAllowed(pool, u, d.slotsCount);
     const created = await tx((c) => createAssociationRecord(c, u, d, u.id, req.ip));
     created.n.flush();
     return reply.code(201).send({ association: { ...assocDto(created.a), inviteCode: created.a.invite_code } });
@@ -325,6 +324,7 @@ export default async function associationRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     await requireMembership(pool, u, id, 'admin');
     const d = parse(baseSchema.partial(), req.body);
+    if (d.slotsCount !== undefined) await assertSlotsAllowed(pool, u, d.slotsCount);
     const updated = await tx((c) => updateAssociationRecord(c, u, id, d, req.ip));
     emitToAssociation(id, 'association:updated', { id });
     return { association: assocDto(updated) };
@@ -368,6 +368,11 @@ export default async function associationRoutes(app: FastifyInstance) {
       const t = await one(pool, `SELECT id FROM users WHERE phone = $1 AND status = 'active'`, [d.phone]);
       if (!t) throw notFound('لا يوجد حساب نشط بهذا الرقم. اطلب من الشخص التسجيل في المنصة أولاً');
       targetId = t.id;
+    }
+    if (!u.isSuperAdmin && targetId !== u.id) {
+      const t = await one(pool, `SELECT is_super_admin FROM users WHERE id = $1`, [targetId]);
+      try { await assertCanManageAnother(pool, { id: targetId, isSuperAdmin: t?.is_super_admin }); }
+      catch { throw conflict('TARGET_PLAN_LIMIT', 'باقة المستخدم المختار لا تسمح له بإدارة جمعية إضافية'); }
     }
     const n = await tx((c) => assignAdminRecord(c, u, id, targetId, req.ip));
     n?.flush();
@@ -494,6 +499,7 @@ export default async function associationRoutes(app: FastifyInstance) {
         myCurrentDue: formatMoney(dueNow), myOverdue: formatMoney(overdue), myPaidTotal: formatMoney(paidTotal), nextDueDate: nextDue,
         canCreateAssociations: u.isSuperAdmin || !!(await platformSetting(pool, 'usersCanCreateAssociations', true)),
         isPlatformAdmin: u.isSuperAdmin,
+        plan: planDto((await effectivePlan(pool, u.id)).plan),
       },
       associations, actions,
     };

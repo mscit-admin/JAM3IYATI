@@ -50,23 +50,15 @@ describe('Any user can create and manage their own associations', () => {
     expect((await sa.get('/api/notifications')).body.notifications.some((n: any) => n.type === 'association_created')).toBe(true);
   });
 
-  it('respects the platform switch and the per-user limit', async () => {
-    const u = await createUser('مستخدم محدود');
-    await pool.query(`INSERT INTO platform_settings(key, value) VALUES ('maxAssociationsPerUser', '2') ON CONFLICT (key) DO UPDATE SET value = '2'`);
+  it('respects the platform switch (limits come from plans: see plans.test.ts)', async () => {
+    await pool.query(`INSERT INTO platform_settings(key, value) VALUES ('usersCanCreateAssociations', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false'`);
     try {
-      expect((await u.post('/api/associations', assocBody('أولى'))).status).toBe(201);
-      expect((await u.post('/api/associations', assocBody('ثانية'))).status).toBe(201);
-      const third = await u.post('/api/associations', assocBody('ثالثة'));
-      expect(third.status).toBe(409);
-      expect(third.body.error.code).toBe('ASSOCIATION_LIMIT');
-      await pool.query(`INSERT INTO platform_settings(key, value) VALUES ('usersCanCreateAssociations', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false'`);
-      const blocked = await (await createUser('مستخدم جديد')).post('/api/associations', assocBody('ممنوعة'));
-      expect(blocked.status).toBe(403);
+      const u = await createUser('مستخدم جديد');
+      expect((await u.post('/api/associations', assocBody('ممنوعة'))).status).toBe(403);
       expect((await u.get('/api/me/dashboard')).body.summary.canCreateAssociations).toBe(false);
-      // Platform admins are never limited.
       expect((await (await createUser('مدير', { superAdmin: true })).post('/api/associations', assocBody('للمدير'))).status).toBe(201);
     } finally {
-      await pool.query(`DELETE FROM platform_settings WHERE key IN ('maxAssociationsPerUser','usersCanCreateAssociations')`);
+      await pool.query(`DELETE FROM platform_settings WHERE key = 'usersCanCreateAssociations'`);
     }
   });
 });

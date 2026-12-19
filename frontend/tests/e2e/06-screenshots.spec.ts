@@ -1,7 +1,7 @@
 import { test, expect, devices, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { apiJson, authFile, FIXTURE_RECEIPT, friendsAssociation, SCREENSHOT_DIR } from './helpers';
+import { apiJson, authFile, FIXTURE_RECEIPT, friendsAssociation, SCREENSHOT_DIR, clearPendingTestPayments } from './helpers';
 
 // Captures documentation screenshots (light + dark) once, on the iPhone 13 project.
 test.beforeEach(({}, info) => { test.skip(info.project.name !== 'iphone-13', 'runs once'); });
@@ -25,6 +25,7 @@ test('capture key screens', async ({ browser }) => {
 
   p = await ctx(browser, 'member');
   const a = await friendsAssociation(p.request);
+  await clearPendingTestPayments(test.info().project.use.baseURL, a.id);
   const draws = await apiJson<{ sessions: { id: string; status: string }[] }>(p.request, `/api/associations/${a.id}/draws`);
   const done = draws.sessions.find((s) => s.status === 'completed');
   await p.goto('/associations'); await shot(p, '03-my-associations-light');

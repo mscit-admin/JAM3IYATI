@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { authFile, apiJson, expectNoHorizontalOverflow } from './helpers';
+import { test, expect, request as pwRequest } from '@playwright/test';
+import { authFile, apiJson, expectNoHorizontalOverflow, randomPhone, H } from './helpers';
 
 test.describe('any user creates and hands over an association', () => {
   test.use({ storageState: authFile('member') });
@@ -23,7 +23,12 @@ test.describe('any user creates and hands over an association', () => {
     // Manager-only settings page with the hand-over card.
     await page.goto(`/associations/${id}/admin/settings`);
     await expect(page.getByRole('heading', { name: 'إعدادات الجمعية' })).toBeVisible();
-    await page.getByLabel('أو رقم هاتف مستخدم مسجّل').fill('0920000002');
+    // A fresh recipient each run: the recipient's plan must allow one more association.
+    const phone = randomPhone();
+    const reg = await pwRequest.newContext({ baseURL: test.info().project.use.baseURL });
+    expect((await reg.post('/api/auth/register', { data: { fullName: 'مدير مستلم للاختبار', phone, password: 'Recipient-Pass-2026', confirmPassword: 'Recipient-Pass-2026' }, headers: H })).status()).toBe(201);
+    await reg.dispose();
+    await page.getByLabel('أو رقم هاتف مستخدم مسجّل').fill(phone);
     await page.getByRole('button', { name: 'نقل الإدارة' }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox').fill('نقل');

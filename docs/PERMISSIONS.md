@@ -9,7 +9,20 @@ Legend: ✅ allowed · ❌ denied · 🔒 own records only · 📊 aggregate onl
 * **Every user** can create associations and manages **only** the associations they created or that were assigned to them. A user can be a manager of some associations and a member of others at the same time, and a member of an association they manage (participation shares).
 * **Assigning management:** an association's manager can hand management to one of its members or to any registered user by exact phone number; the platform administrator can assign any user. Each association has exactly one manager. The previous manager stays as an ordinary member if they hold shares, otherwise they leave the association.
 * **Platform administrator:** highest authority. Sees **every** association and everything in it (members and contact data, payments and receipts, outstanding balances, draws, votes, payouts, reports, audit) and can perform any management action, without being a member. The only limit: they cannot act **as a member on someone else's behalf** (pay, vote, consent to a swap, accept a partial payout, confirm receipt) — those actions are always checked against the acting user's own records.
-* Platform settings: `usersCanCreateAssociations` (default on) and `maxAssociationsPerUser` (default 10 open associations; platform admins unlimited). Platform admins are notified of each new association.
+* Platform setting `usersCanCreateAssociations` (default on). Platform admins are notified of each new association.
+
+## Plans (packages) — limits per user
+
+Limits come from the user's plan (platform admins are unlimited). "Open associations" = associations the user currently manages that are not completed or archived; handing management over frees the slot.
+
+| Plan (default values, editable) | Open associations | Shares per association | Official WhatsApp invites / month | Live video broadcast | Price |
+|---|---|---|---|---|---|
+| مجانية (default) | 3 | 12 | — | — | free |
+| أساسية | 5 | 24 | 100 | — | 50 LYD / month |
+| احترافية | 20 | 60 | 500 | ✅ | 150 LYD / month |
+| مؤسسات | unlimited | unlimited | unlimited | ✅ | by agreement |
+
+The platform admin assigns a plan after recording the payment (manual recording, no card processing); one active subscription per user; on expiry the user returns to the free plan and existing associations keep running. Users see their plan and usage on «باقتي» and can request an upgrade over WhatsApp to the support number in platform settings.
 
 | Capability | Super Administrator (platform) | Association manager (creator or assignee) | Association member | Pending / rejected applicant |
 |---|---|---|---|---|

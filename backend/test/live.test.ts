@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import crypto from 'node:crypto';
-import { getApp, activeAssociation, createUser } from './helpers.js';
+import { getApp, activeAssociation, createUser, assignPlan } from './helpers.js';
 import { pool } from '../src/lib/db.js';
 import { config } from '../src/config.js';
 
@@ -14,6 +14,11 @@ describe('Live video token issuance (SFU itself not tested)', () => {
     expect((await w.members[0].post(url)).status).toBe(503);
     Object.assign(config.livekit, { url: 'wss://live.example.ly', apiKey: 'APIkey', apiSecret: 'secret-for-tests-0123456789' });
     try {
+      // Free plan: the manager gets a viewer token plus an explanation.
+      const free = await w.admin.post(url);
+      expect(free.body.canPublish).toBe(false);
+      expect(free.body.broadcastBlocked).toContain('الباقة الاحترافية');
+      await assignPlan(w.superAdmin, w.admin.user.id, 'pro');
       const admin = await w.admin.post(url);
       const member = await w.members[0].post(url);
       const outsider = await (await createUser('غريب')).post(url);

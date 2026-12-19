@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { parse, requireUser, requireMembership, uuid } from '../lib/http.js';
 import { AppError } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
+import { planAllowsLiveVideo } from './plans.js';
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 
@@ -39,8 +40,11 @@ export default async function liveRoutes(app: FastifyInstance) {
     }
     const s = await one(pool, `SELECT id, status FROM draw_sessions WHERE id = $1 AND association_id = $2`, [sid, id]);
     if (!s || s.status === 'cancelled') throw new AppError(404, 'NOT_FOUND', 'الجلسة غير موجودة');
-    const canPublish = m.role === 'admin';
+    // Broadcasting (publishing) is a plan feature for the manager; watching is open to every member.
+    const planAllows = m.role === 'admin' ? await planAllowsLiveVideo(pool, u) : false;
+    const canPublish = m.role === 'admin' && planAllows;
     await audit(pool, { actor: u.id, associationId: id, action: 'live.token', entityType: 'draw_session', entityId: sid, data: { canPublish }, ip: req.ip });
-    return { url: config.livekit.url, token: mintLiveKitToken({ identity: u.id, name: u.fullName, room: `draw-${sid}`, canPublish }), canPublish };
+    return { url: config.livekit.url, token: mintLiveKitToken({ identity: u.id, name: u.fullName, room: `draw-${sid}`, canPublish }), canPublish,
+      ...(m.role === 'admin' && !planAllows ? { broadcastBlocked: 'البث المرئي متاح في الباقة الاحترافية وما فوقها. يمكنك ترقية باقتك من صفحة «باقتي»' } : {}) };
   });
 }

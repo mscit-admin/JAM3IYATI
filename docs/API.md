@@ -167,6 +167,19 @@ Socket.IO (`path: /api/socket.io`, cookie auth). Client → server: `association
 | GET | /associations/:id/invitations/whatsapp | manager / platform admin | sent-invitation log with delivery status |
 | GET/POST | /whatsapp/webhook | Meta | verification handshake / signed delivery-status updates |
 
+## Plans & subscriptions
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | /me/plan | user | current plan, subscription dates, usage, catalogue, support phone |
+| GET/POST | /admin/plans | platform admin | catalogue / create plan (`code, name, description, maxOpenAssociations, maxSlotsPerAssociation, whatsappInvitesPerMonth, liveVideo, price (null = by agreement), period, isActive, sortOrder`; null limit = unlimited) |
+| PATCH | /admin/plans/:id | platform admin | edit limits/prices (applies to current subscribers immediately) |
+| GET | /admin/subscriptions | platform admin | subscriptions (+ `userId` filter) and plan revenue |
+| POST | /admin/subscriptions | platform admin | `{userId, planId, quantity, startsOn?, endsOn?, notes?, payment?: {amount, paidOn, method, reference?, notes?}}` — replaces the user's active subscription, notifies them |
+| POST | /admin/subscriptions/:id/cancel | platform admin | cancel (user returns to the free plan) |
+
+Plan-limit errors: `409 PLAN_LIMIT_ASSOCIATIONS`, `PLAN_LIMIT_SLOTS`, `PLAN_LIMIT_WHATSAPP`, `TARGET_PLAN_LIMIT` (hand-over target at their limit); live-token returns `canPublish: false` + `broadcastBlocked` when the manager's plan lacks video.
+
 ## Notifications
 
 | Method | Path | Purpose |

@@ -12,7 +12,7 @@ import { ErrorState, PageSkeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { fmtBytes, fmtDateTime } from '@/lib/format';
 
-type Settings = { platformName?: string; supportPhone?: string; defaultCurrency?: string; adsEnabled?: boolean; maintenanceMessage?: string | null; minPasswordLength?: number; usersCanCreateAssociations?: boolean; maxAssociationsPerUser?: number };
+type Settings = { platformName?: string; supportPhone?: string; defaultCurrency?: string; adsEnabled?: boolean; maintenanceMessage?: string | null; minPasswordLength?: number; usersCanCreateAssociations?: boolean };
 type System = { databaseBytes: number; serverTime: string; lastMigration: string | null; smsProviderConfigured: boolean; pushConfigured: boolean; liveVideoConfigured: boolean; outbox: { no_provider: number; pending: number }; backups: { strategy: string } };
 
 const On = ({ on }: { on: boolean }) => <Badge tone={on ? 'success' : 'warning'}>{on ? 'مفعّل' : 'غير مُعد'}</Badge>;
@@ -34,7 +34,6 @@ export default function SettingsPage() {
         adsEnabled: f.adsEnabled ?? true, maintenanceMessage: f.maintenanceMessage?.trim() ? f.maintenanceMessage.trim() : null,
         minPasswordLength: f.minPasswordLength ? Number(f.minPasswordLength) : undefined,
         usersCanCreateAssociations: f.usersCanCreateAssociations ?? true,
-        maxAssociationsPerUser: f.maxAssociationsPerUser ? Number(f.maxAssociationsPerUser) : undefined,
       } });
       toast.success('تم حفظ الإعدادات'); await s.reload();
     } catch (e) { toast.error(errorMessage(e)); } finally { setSaving(false); }
@@ -54,7 +53,7 @@ export default function SettingsPage() {
             </div>
             <Switch label="تفعيل الإعلانات" hint="عرض الإعلانات في المواضع المسموحة فقط" checked={f.adsEnabled ?? true} onChange={(b) => setF({ ...f, adsEnabled: b })} />
             <Switch label="السماح للمستخدمين بإنشاء جمعيات" hint="كل مستخدم ينشئ جمعيات ويديرها هو فقط" checked={f.usersCanCreateAssociations ?? true} onChange={(b) => setF({ ...f, usersCanCreateAssociations: b })} />
-            <Input label="الحد الأقصى للجمعيات المفتوحة لكل مستخدم" type="number" min={1} max={1000} value={f.maxAssociationsPerUser ?? 10} onChange={(e) => setF({ ...f, maxAssociationsPerUser: Number(e.target.value) })} />
+            <p className="text-xs text-slate-500">حدود عدد الجمعيات لكل مستخدم تُضبط من «الباقات».</p>
             <TextArea label="رسالة الصيانة (اختياري)" value={f.maintenanceMessage ?? ''} onChange={(e) => setF({ ...f, maintenanceMessage: e.target.value })} maxLength={300} />
             <Button loading={saving} onClick={save}>حفظ الإعدادات</Button>
           </div>
