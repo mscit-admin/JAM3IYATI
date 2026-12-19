@@ -1,6 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useNextHref, withNext } from '@/lib/nav';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Field';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +14,7 @@ import { AuthCard } from '../AuthCard';
 import { validatePassword } from '@/lib/validation';
 
 export default function RegisterPage() {
+  const loginHref = useNextHref('/login');
   const router = useRouter();
   const { setUser } = useAuth();
   const [f, setF] = useState({ fullName: '', phone: '', email: '', password: '', confirmPassword: '' });
@@ -38,7 +40,7 @@ export default function RegisterPage() {
       const r = await api<{ user: User; devVerificationCode?: string }>('/auth/register', { body: { ...f, phone, email: f.email.trim() || undefined } });
       if (r.devVerificationCode) { try { sessionStorage.setItem('j3-dev-verify', r.devVerificationCode); } catch { /* ignore */ } }
       setUser(r.user);
-      router.replace('/verify');
+      router.replace(withNext('/verify'));
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
       setError(errorMessage(err));
@@ -47,7 +49,7 @@ export default function RegisterPage() {
 
   return (
     <AuthCard title="إنشاء حساب جديد" subtitle="سنرسل رمز تفعيل إلى رقم هاتفك لتأكيد الحساب."
-      footer={<>لديك حساب؟ <Link href="/login" className="font-bold text-brand-700 hover:underline dark:text-brand-300">سجّل الدخول</Link></>}>
+      footer={<>لديك حساب؟ <Link href={loginHref} className="font-bold text-brand-700 hover:underline dark:text-brand-300">سجّل الدخول</Link></>}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert tone="danger">{error}</Alert>}
         <Input label="الاسم الكامل" name="fullName" autoComplete="name" value={f.fullName} onChange={set('fullName')} error={errors.fullName} required placeholder="مثال: أحمد محمد الفيتوري" />

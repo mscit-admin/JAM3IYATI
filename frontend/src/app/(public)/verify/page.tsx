@@ -1,4 +1,5 @@
 'use client';
+import { nextParam, withNext } from '@/lib/nav';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Field';
@@ -25,8 +26,8 @@ export default function VerifyPage() {
   }, []);
   useEffect(() => {
     if (loading) return;
-    if (!user) router.replace('/login?next=/verify');
-    else if (user.phoneVerified) router.replace('/associations');
+    if (!user) router.replace(`/login?next=${encodeURIComponent(withNext('/verify'))}`);
+    else if (user.phoneVerified) router.replace(nextParam('/associations'));
   }, [loading, user, router]);
 
   const submit = async (e: FormEvent) => {
@@ -39,7 +40,7 @@ export default function VerifyPage() {
       try { sessionStorage.removeItem('j3-dev-verify'); } catch { /* ignore */ }
       toast.success('تم تفعيل حسابك بنجاح');
       await refresh();
-      router.replace('/associations');
+      router.replace(nextParam('/associations'));
     } catch (err) { setError(errorMessage(err)); } finally { setPending(false); }
   };
 
@@ -62,7 +63,7 @@ export default function VerifyPage() {
         <Button type="submit" size="lg" block loading={pending}>تفعيل</Button>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button variant="ghost" block onClick={resend} loading={resending}>إعادة إرسال الرمز</Button>
-          <Button variant="ghost" block onClick={() => router.push('/associations')}>لاحقاً</Button>
+          <Button variant="ghost" block onClick={() => router.push(nextParam('/associations'))}>لاحقاً</Button>
         </div>
       </form>
     </AuthCard>

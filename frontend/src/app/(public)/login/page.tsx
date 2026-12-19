@@ -7,12 +7,13 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/States';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { homeFor, nextParam } from '@/lib/nav';
+import { homeFor, nextParam, useNextHref } from '@/lib/nav';
 import { normalizeDigits } from '@/lib/money';
 import type { User } from '@/lib/types';
 import { AuthCard } from '../AuthCard';
 
 export default function LoginPage() {
+  const registerHref = useNextHref('/register');
   const router = useRouter();
   const { user, loading, setUser } = useAuth();
   const [phone, setPhone] = useState('');
@@ -40,7 +41,7 @@ export default function LoginPage() {
 
   return (
     <AuthCard title="تسجيل الدخول" subtitle="أدخل رقم هاتفك المسجل وكلمة المرور."
-      footer={<>ليس لديك حساب؟ <Link href="/register" className="font-bold text-brand-700 underline-offset-4 hover:underline dark:text-brand-300">أنشئ حساباً</Link></>}>
+      footer={<>ليس لديك حساب؟ <Link href={registerHref} className="font-bold text-brand-700 underline-offset-4 hover:underline dark:text-brand-300">أنشئ حساباً</Link></>}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert tone="danger">{error}</Alert>}
         <Input label="رقم الهاتف" name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" className="text-right" placeholder="09XXXXXXXX"

@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import {
-  CalendarClock, ClipboardList, Dices, HandCoins, Megaphone, Receipt, Share2, ShieldCheck, TriangleAlert, Users, Wallet, ArrowLeftRight,
+  CalendarClock, ClipboardList, Dices, HandCoins, Megaphone, Receipt, ShieldCheck, TriangleAlert, Users, Wallet, ArrowLeftRight,
 } from 'lucide-react';
 import { useAssociation } from '@/lib/association';
 import { api, errorMessage } from '@/lib/api';
@@ -11,12 +11,12 @@ import { StatusBadge, Badge } from '@/components/ui/Badge';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/States';
 import { SectionTitle } from '@/components/ui/PageHeader';
-import { CopyButton } from '@/components/ui/CopyButton';
 import { Countdown } from '@/components/ui/Countdown';
 import { DonutChart } from '@/components/ui/Charts';
 import { BottomSheet, useConfirm } from '@/components/ui/Sheet';
 import { Input, TextArea, Switch } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
+import { InviteShare } from '@/components/InviteShare';
 import { AdSlot } from '@/components/AdSlot';
 import { fmtDate, fmtDateTime, fmtRelative } from '@/lib/format';
 import { formatMoney, safeMinor } from '@/lib/money';
@@ -52,12 +52,9 @@ export default function AssociationDashboard() {
   const toast = useToast();
   const confirm = useConfirm();
   const [annOpen, setAnnOpen] = useState(false);
-  const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
   if (!dash) return null;
   const a = dash.association;
   const c = dash.collection;
-  const joinLink = a.inviteCode ? `${origin}/join/${a.inviteCode}` : '';
   const assignedRounds = dash.mySlots.map((s) => s.assignedRound).filter((r): r is number => r !== null).sort((x, y) => x - y);
 
   const setRegistration = (open: boolean) => confirm.ask(
@@ -110,23 +107,7 @@ export default function AssociationDashboard() {
 
       {isAdmin && !a.rosterLocked && (
         <Card title="التسجيل والدعوات">
-          {a.inviteCode && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
-                <div>
-                  <div className="text-xs text-slate-500">رمز الدعوة</div>
-                  <div className="font-mono text-xl font-extrabold tracking-widest" dir="ltr" data-testid="invite-code">{a.inviteCode}</div>
-                </div>
-                <CopyButton text={a.inviteCode} label="نسخ الرمز" />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <CopyButton text={joinLink} label="نسخ رابط الانضمام" />
-                <Button variant="outline" size="sm" icon={<Share2 className="h-4 w-4" />} onClick={async () => {
-                  try { if (navigator.share) await navigator.share({ title: a.name, text: `انضم إلى "${a.name}" على جمعيتي`, url: joinLink }); else await navigator.clipboard.writeText(joinLink); } catch { /* cancelled */ }
-                }}>مشاركة</Button>
-              </div>
-            </div>
-          )}
+          {a.inviteCode && <InviteShare name={a.name} inviteCode={a.inviteCode} contribution={a.contribution} expectedPayout={a.expectedPayout} slotsCount={a.slotsCount} />}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             {a.status === 'registration_open' && <Button variant="outline" onClick={() => setRegistration(false)}>إغلاق التسجيل</Button>}
             {(a.status === 'draft' || a.status === 'registration_closed') && <Button variant="secondary" onClick={() => setRegistration(true)}>فتح التسجيل</Button>}
