@@ -19,6 +19,7 @@ import reportRoutes from './modules/reports.js';
 import notificationRoutes from './modules/notifications.js';
 import platformRoutes from './modules/platform.js';
 import liveRoutes from './modules/live.js';
+import whatsappRoutes from './modules/whatsapp.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({
@@ -45,7 +46,8 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   app.addHook('onRequest', async (req) => {
     // CSRF defence for cookie-authenticated, state-changing requests: a custom header cannot be set
     // cross-origin without a CORS preflight, and CORS only allows the configured front-end origins.
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    // Meta's webhook calls are authenticated by their HMAC signature instead (see modules/whatsapp.ts).
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.url.startsWith('/api/whatsapp/webhook')) {
       if (req.headers['x-requested-with'] !== 'jam3iyati') throw new AppError(403, 'CSRF', 'طلب غير مسموح');
       const origin = req.headers.origin;
       if (origin && !config.corsOrigins.includes(origin)) throw new AppError(403, 'CSRF', 'مصدر الطلب غير مسموح');
@@ -75,7 +77,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   app.get('/api/health', async () => ({ ok: true }));
 
   await app.register(async (api) => {
-    for (const r of [authRoutes, associationRoutes, membershipRoutes, paymentRoutes, drawRoutes, governanceRoutes, payoutRoutes, adRoutes, reportRoutes, notificationRoutes, platformRoutes, liveRoutes]) {
+    for (const r of [authRoutes, associationRoutes, membershipRoutes, paymentRoutes, drawRoutes, governanceRoutes, payoutRoutes, adRoutes, reportRoutes, notificationRoutes, platformRoutes, liveRoutes, whatsappRoutes]) {
       await api.register(r);
     }
   }, { prefix: '/api' });

@@ -158,6 +158,15 @@ Socket.IO (`path: /api/socket.io`, cookie auth). Client → server: `association
 | GET | /ads/:id/banner | banner image |
 | POST | /ads/:id/click | counts a click, returns destination URL |
 
+## WhatsApp Business (see docs/WHATSAPP.md)
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | /whatsapp/config | user | `{enabled}` |
+| POST | /associations/:id/invitations/whatsapp | manager / platform admin | `{phones: string[]}` (≤50) → template invitations with «انضم الآن» button; per-number results |
+| GET | /associations/:id/invitations/whatsapp | manager / platform admin | sent-invitation log with delivery status |
+| GET/POST | /whatsapp/webhook | Meta | verification handshake / signed delivery-status updates |
+
 ## Notifications
 
 | Method | Path | Purpose |

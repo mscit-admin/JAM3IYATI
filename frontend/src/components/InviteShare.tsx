@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { formatMoney } from '@/lib/money';
+import { WhatsAppBusinessInvites } from '@/components/WhatsAppBusinessInvites';
 
-type Props = { name: string; inviteCode: string; contribution: string; expectedPayout: string; slotsCount: number };
+type Props = { name: string; inviteCode: string; contribution: string; expectedPayout: string; slotsCount: number; associationId?: string };
 
 /** Converts a local number to the international form wa.me expects (Libya: 09xxxxxxxx → 2189xxxxxxxx). */
 export function toWhatsAppNumber(raw: string): string | null {
@@ -113,6 +114,7 @@ export function InviteShare(p: Props) {
 
   return (
     <div className="space-y-3" data-testid="invite-share">
+      {p.associationId && <WhatsAppBusinessInvites associationId={p.associationId} />}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
         <div>
           <div className="text-xs text-slate-500">رمز الدعوة</div>

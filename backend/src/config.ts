@@ -24,6 +24,17 @@ export const config = {
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 8 * 1024 * 1024),
   timezone: 'Africa/Tripoli',
   chromiumPath: process.env.CHROMIUM_PATH ?? '',
+  // WhatsApp Business Platform (Cloud API). Empty = feature disabled.
+  whatsapp: {
+    apiBase: process.env.WHATSAPP_API_BASE || 'https://graph.facebook.com',
+    apiVersion: process.env.WHATSAPP_API_VERSION || 'v21.0',
+    token: process.env.WHATSAPP_TOKEN ?? '',
+    phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+    inviteTemplate: process.env.WHATSAPP_INVITE_TEMPLATE || 'jam3iyati_invite',
+    templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'ar',
+    appSecret: process.env.WHATSAPP_APP_SECRET ?? '',
+    verifyToken: process.env.WHATSAPP_VERIFY_TOKEN ?? '',
+  },
   livekit: {
     url: process.env.LIVEKIT_URL ?? '',
     apiKey: process.env.LIVEKIT_API_KEY ?? '',

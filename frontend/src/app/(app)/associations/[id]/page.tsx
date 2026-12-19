@@ -107,7 +107,7 @@ export default function AssociationDashboard() {
 
       {isAdmin && !a.rosterLocked && (
         <Card title="التسجيل والدعوات">
-          {a.inviteCode && <InviteShare name={a.name} inviteCode={a.inviteCode} contribution={a.contribution} expectedPayout={a.expectedPayout} slotsCount={a.slotsCount} />}
+          {a.inviteCode && <InviteShare associationId={id} name={a.name} inviteCode={a.inviteCode} contribution={a.contribution} expectedPayout={a.expectedPayout} slotsCount={a.slotsCount} />}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             {a.status === 'registration_open' && <Button variant="outline" onClick={() => setRegistration(false)}>إغلاق التسجيل</Button>}
             {(a.status === 'draft' || a.status === 'registration_closed') && <Button variant="secondary" onClick={() => setRegistration(true)}>فتح التسجيل</Button>}
