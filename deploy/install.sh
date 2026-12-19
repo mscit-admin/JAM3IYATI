@@ -222,6 +222,7 @@ q() { printf "%s='%s'\n" "$1" "$2"; }
   q SESSION_TTL_HOURS "72"
   q MAX_UPLOAD_BYTES "8388608"
   q TRUST_PROXY "loopback,uniquelocal"
+  q RATE_LIMIT_MAX "${RATE_LIMIT_MAX:-300}"
   echo
   q SUPERADMIN_NAME "$SUPERADMIN_NAME"
   q SUPERADMIN_PHONE "$SUPERADMIN_PHONE"

@@ -54,7 +54,7 @@ Advertising analytics store only daily aggregate impressions/clicks per ad — n
 
 ## Remaining security items (not done in this release)
 
-1. **SMS delivery** of verification/reset codes needs a provider; codes are queued in `message_outbox` (status `no_provider`). In development the API returns the code (`EXPOSE_DEV_CODES`); this is disabled automatically when `NODE_ENV=production`.
+1. **SMS delivery** of verification/reset codes needs a provider; codes are queued in `message_outbox` (status `no_provider`) and shown to platform admins on «رموز التفعيل» so they can hand them over (every view/issue is audited). Platform admins can therefore reset any user's password — appropriate for the platform owner, but protect admin accounts accordingly (strong passwords; MFA recommended). In development the API also returns the code (`EXPOSE_DEV_CODES`); this is disabled automatically when `NODE_ENV=production`.
 2. **MFA for super administrators** (TOTP) is recommended before go-live.
 3. **Malware scanning** of uploads (e.g. ClamAV) is not integrated; files are type-checked and never executed or served inline as HTML.
 4. **Dependency scanning** (`npm audit`, Dependabot) and **SAST** should be wired into CI.

@@ -38,7 +38,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(cors, { origin: config.corsOrigins, credentials: true, methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
     allowedHeaders: ['Content-Type', 'X-Requested-With', 'Idempotency-Key'] });
   await app.register(cookie);
-  await app.register(rateLimit, { global: true, max: config.isTest ? 100000 : 300, timeWindow: '1 minute' });
+  await app.register(rateLimit, { global: true, max: config.isTest ? 100000 : config.rateLimitMax, timeWindow: '1 minute' });
   await app.register(multipart, { limits: { fileSize: config.maxUploadBytes, files: 3 } });
 
   app.decorateRequest('user', null);

@@ -51,17 +51,18 @@ async function createSession(reply: FastifyReply, req: FastifyRequest, userId: s
   });
 }
 
-async function issueCode(userId: string, purpose: 'verify_phone' | 'reset_password', recipient: string) {
+export async function issueCode(userId: string, purpose: 'verify_phone' | 'reset_password', recipient: string, ttlMinutes = 15) {
   const code = numericCode(6);
   await pool.query(`UPDATE verification_codes SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`, [userId, purpose]);
-  await pool.query(
-    `INSERT INTO verification_codes(user_id, purpose, code_hash, expires_at) VALUES ($1,$2,$3, now() + interval '15 minutes')`,
-    [userId, purpose, hmac(`${userId}:${code}`)],
+  const vc = await one(pool,
+    `INSERT INTO verification_codes(user_id, purpose, code_hash, expires_at) VALUES ($1,$2,$3, now() + make_interval(mins => $4)) RETURNING id`,
+    [userId, purpose, hmac(`${userId}:${code}`), ttlMinutes],
   );
   const text = purpose === 'verify_phone' ? `رمز تفعيل حسابك في جمعيتي: ${code}` : `رمز استعادة كلمة المرور في جمعيتي: ${code}`;
-  // No SMS provider is assumed; message queued with status no_provider unless a worker is configured.
-  await pool.query(`INSERT INTO message_outbox(channel, recipient, body, status) VALUES ('sms',$1,$2,$3)`,
-    [recipient, text, process.env.SMS_PROVIDER ? 'pending' : 'no_provider']);
+  // No SMS provider is assumed: the message is queued (status no_provider) and the platform admin can
+  // hand the code over from the «رموز التفعيل» screen.
+  await pool.query(`INSERT INTO message_outbox(channel, recipient, body, status, user_id, verification_code_id) VALUES ('sms',$1,$2,$3,$4,$5)`,
+    [recipient, text, process.env.SMS_PROVIDER ? 'pending' : 'no_provider', userId, vc.id]);
   return code;
 }
 

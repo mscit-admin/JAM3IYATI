@@ -15,6 +15,7 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { useToast } from '@/components/ui/Toast';
 import { fmtDate } from '@/lib/format';
 import { normalizeDigits } from '@/lib/money';
+import { CodeDelivery, PURPOSE_AR, type CodePurpose } from '@/components/admin/CodeDelivery';
 
 type U = { id: string; fullName: string; phone: string; email: string | null; status: string; isSuperAdmin: boolean; phoneVerified: boolean; createdAt: string; memberships: number };
 
@@ -28,6 +29,7 @@ export default function UsersPage() {
   useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 350); return () => clearTimeout(t); }, [search]);
   const { data, error, loading, reload } = useApi<{ users: U[] }>(`/admin/users${q ? `?search=${encodeURIComponent(q)}` : ''}`);
   const [open, setOpen] = useState(false);
+  const [issued, setIssued] = useState<{ name: string; phone: string; code: string; purpose: CodePurpose } | null>(null);
   const [f, setF] = useState({ fullName: '', phone: '', email: '' });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -52,6 +54,14 @@ export default function UsersPage() {
     description: status === 'suspended' ? 'سيتم إنهاء جميع جلسات المستخدم ومنعه من الدخول.' : undefined, reason: { label: 'السبب', required: status === 'suspended', minLength: 3 },
   }, async (reason) => {
     try { await api(`/admin/users/${u.id}/status`, { body: { status, reason: reason || undefined } }); toast.success('تم التحديث'); await reload(); }
+    catch (er) { toast.error(errorMessage(er)); throw er; }
+  });
+  const issueCode = async (u: U, purpose: CodePurpose) => {
+    try { const r = await api<{ code: string; phone: string }>(`/admin/users/${u.id}/verification-code`, { body: { purpose } }); setIssued({ name: u.fullName, phone: r.phone, code: r.code, purpose }); }
+    catch (er) { toast.error(errorMessage(er)); }
+  };
+  const verifyPhone = (u: U) => confirm.ask({ title: `تفعيل حساب ${u.fullName}`, confirmLabel: 'تفعيل الحساب', description: 'سيُعتبر رقم الهاتف مؤكَّداً دون رمز. تأكد من هوية صاحب الحساب أولاً.' }, async () => {
+    try { await api(`/admin/users/${u.id}/verify-phone`, { body: {} }); toast.success('تم تفعيل الحساب'); await reload(); }
     catch (er) { toast.error(errorMessage(er)); throw er; }
   });
   const setSuper = (u: U, grant: boolean) => confirm.ask({
@@ -79,8 +89,14 @@ export default function UsersPage() {
           actions={(u) => u.id === me?.id ? <span className="text-xs text-slate-500">حسابك</span> : (<>
             {u.status === 'active' ? <Button size="sm" variant="outline" className="text-rose-700" onClick={() => setStatus(u, 'suspended')}>إيقاف</Button> : <Button size="sm" variant="secondary" onClick={() => setStatus(u, 'active')}>تفعيل</Button>}
             <Button size="sm" variant="ghost" onClick={() => setSuper(u, !u.isSuperAdmin)}>{u.isSuperAdmin ? 'سحب صلاحية المنصة' : 'منح صلاحية المنصة'}</Button>
+            {!u.phoneVerified && u.status === 'active' && <Button size="sm" variant="ghost" onClick={() => verifyPhone(u)}>تفعيل الحساب</Button>}
+            {u.status === 'active' && <Button size="sm" variant="ghost" onClick={() => issueCode(u, 'reset_password')}>رمز استعادة كلمة المرور</Button>}
           </>)} />
       )}
+      <BottomSheet open={!!issued} onClose={() => setIssued(null)} title={issued ? `${PURPOSE_AR[issued.purpose]} — ${issued.name}` : ''}
+        footer={<Button size="lg" variant="ghost" onClick={() => setIssued(null)}>إغلاق</Button>}>
+        {issued && <div className="space-y-3"><p className="text-sm text-slate-600 dark:text-slate-300">الرمز صالح لمدة 60 دقيقة. أرسله إلى رقم صاحب الحساب المسجّل فقط.</p><CodeDelivery code={issued.code} phone={issued.phone} purpose={issued.purpose} /></div>}
+      </BottomSheet>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="إنشاء مستخدم"
         footer={<><Button size="lg" loading={pending} onClick={create}>إنشاء الحساب</Button><Button size="lg" variant="ghost" onClick={() => setOpen(false)}>إلغاء</Button></>}>
         <div className="space-y-4">

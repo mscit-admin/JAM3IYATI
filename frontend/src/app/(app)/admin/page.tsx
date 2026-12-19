@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Building2, Coins, Megaphone, Receipt, Users, Wallet, Activity, UserPlus, Plus } from 'lucide-react';
+import { Building2, Coins, Megaphone, Receipt, Users, Wallet, Activity, UserPlus, Plus, KeyRound } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { PageHeader, SectionTitle } from '@/components/ui/PageHeader';
 import { Card, StatCard } from '@/components/ui/Card';
@@ -9,7 +9,7 @@ import { ErrorState, PageSkeleton } from '@/components/ui/States';
 import { fmtRelative } from '@/lib/format';
 import { auditLabel } from '@/lib/labels';
 
-type Dash = { users: number; associations: number; activeAssociations: number; openRegistration: number; contributionsTotal: string; activeAds: number; adReceivables: string; adRevenueThisMonth: string; recentActivity: { at: string; action: string; actor: string | null }[] };
+type Dash = { pendingCodes?: number; users: number; associations: number; activeAssociations: number; openRegistration: number; contributionsTotal: string; activeAds: number; adReceivables: string; adRevenueThisMonth: string; recentActivity: { at: string; action: string; actor: string | null }[] };
 
 /** Screen 6: platform dashboard. */
 export default function PlatformDashboard() {
@@ -25,6 +25,9 @@ export default function PlatformDashboard() {
             <StatCard label="الإعلانات النشطة" value={data.activeAds} icon={<Megaphone className="h-4 w-4" />} tone="success" href="/admin/ads" />
             <StatCard label="ذمم الإعلانات" value={data.adReceivables} money icon={<Receipt className="h-4 w-4" />} tone="warning" href="/admin/invoices" />
           </div>
+          {!!data.pendingCodes && (
+            <StatCard label="رموز تفعيل بانتظار التسليم" value={data.pendingCodes} icon={<KeyRound className="h-4 w-4" />} tone="warning" href="/admin/codes" hint="لا يوجد مزود رسائل SMS: سلّم الرموز من هنا" />
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <StatCard label="إجمالي الأقساط المعتمدة (كل الجمعيات)" value={data.contributionsTotal} money icon={<Wallet className="h-4 w-4" />} tone="brand" hint="أموال الجمعيات منفصلة تماماً عن إيرادات الإعلانات" />
             <StatCard label="إيرادات الإعلانات هذا الشهر" value={data.adRevenueThisMonth} money icon={<Coins className="h-4 w-4" />} tone="success" href="/admin/ads/reports" />

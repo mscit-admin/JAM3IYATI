@@ -1,6 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
-import { BarChart3, Building, FileText, History, Ruler, Settings, Tag, Wallet, Megaphone, Building2, LayoutDashboard, House } from 'lucide-react';
+import { BarChart3, Building, FileText, History, Ruler, Settings, Tag, Wallet, Megaphone, Building2, LayoutDashboard, House, KeyRound } from 'lucide-react';
 import { PageHeader, SectionTitle } from '@/components/ui/PageHeader';
 import { LinkCard } from '@/components/ui/Card';
 
@@ -32,6 +32,7 @@ export default function AdminMore() {
       </ul>
       <SectionTitle>المنصة</SectionTitle>
       <ul className="space-y-2.5">
+        <Item href="/admin/codes" icon={<KeyRound className={ic} />} title="رموز التفعيل" desc="رموز تفعيل الحسابات واستعادة كلمات المرور بانتظار التسليم" />
         <Item href="/admin/plans" icon={<Tag className={ic} />} title="الباقات" desc="حدود الحسابات وأسعار الاشتراك" />
         <Item href="/admin/subscriptions" icon={<Wallet className={ic} />} title="الاشتراكات" desc="تفعيل الباقات بعد الدفع والإيرادات" />
         <Item href="/admin/associations" icon={<Building2 className={ic} />} title="الجمعيات" desc="إنشاء وتعديل وتعيين المدراء" />

@@ -6,7 +6,8 @@ import { hashPassword, randomToken } from '../lib/crypto.js';
 import { audit } from '../lib/audit.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { formatMoney } from '../lib/money.js';
-import { phone } from './auth.js';
+import { phone, issueCode } from './auth.js';
+import { Notifier } from '../lib/notify.js';
 
 const SETTINGS_SCHEMA = z.object({
   platformName: z.string().trim().min(2).max(80).optional(),
@@ -29,10 +30,11 @@ export default async function platformRoutes(app: FastifyInstance) {
       (SELECT COALESCE(SUM(amount_minor),0) FROM financial_ledger WHERE entry_type = 'contribution_received')::text AS contributions_total,
       (SELECT count(*)::int FROM advertisements WHERE publication_status = 'active') AS active_ads,
       (SELECT COALESCE(SUM(total_minor - collected_minor),0) FROM ad_invoices WHERE status IN ('unpaid','partially_paid','overdue'))::text AS ad_receivables,
-      (SELECT COALESCE(SUM(amount_minor),0) FROM ad_collections WHERE collected_on >= date_trunc('month', now()))::text AS ad_revenue_month`);
+      (SELECT COALESCE(SUM(amount_minor),0) FROM ad_collections WHERE collected_on >= date_trunc('month', now()))::text AS ad_revenue_month,
+      (SELECT count(*)::int FROM verification_codes WHERE used_at IS NULL AND expires_at > now() AND attempts < 5) AS pending_codes`);
     const recent = await many(pool, `SELECT l.created_at, l.action, u.full_name FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_user_id ORDER BY l.id DESC LIMIT 10`);
     return { users: s.users, associations: s.associations, activeAssociations: s.active_associations, openRegistration: s.open_registration,
-      contributionsTotal: formatMoney(s.contributions_total), activeAds: s.active_ads, adReceivables: formatMoney(s.ad_receivables), adRevenueThisMonth: formatMoney(s.ad_revenue_month),
+      contributionsTotal: formatMoney(s.contributions_total), activeAds: s.active_ads, adReceivables: formatMoney(s.ad_receivables), adRevenueThisMonth: formatMoney(s.ad_revenue_month), pendingCodes: s.pending_codes,
       recentActivity: recent.map((r) => ({ at: r.created_at, action: r.action, actor: r.full_name })) };
   });
 
@@ -84,6 +86,44 @@ export default async function platformRoutes(app: FastifyInstance) {
     }
     await pool.query(`UPDATE users SET is_super_admin = $2 WHERE id = $1`, [id, d.grant]);
     await audit(pool, { actor: u.id, action: d.grant ? 'user.grant_super_admin' : 'user.revoke_super_admin', entityType: 'user', entityId: id, ip: req.ip });
+    return { ok: true };
+  });
+
+  // ───── Verification & reset codes (no SMS provider): the platform admin hands them over ─────
+  app.get('/admin/verification-codes', async (req) => {
+    const u = requireSuperAdmin(req);
+    const rows = await many(pool, `SELECT vc.id, vc.purpose, vc.expires_at, vc.created_at, vc.attempts, usr.id AS user_id, usr.full_name, usr.phone, usr.phone_verified_at, o.body
+      FROM verification_codes vc JOIN users usr ON usr.id = vc.user_id JOIN message_outbox o ON o.verification_code_id = vc.id
+      WHERE vc.used_at IS NULL AND vc.expires_at > now() AND vc.attempts < 5 ORDER BY vc.created_at DESC LIMIT 100`);
+    await audit(pool, { actor: u.id, action: 'admin.verification_codes_view', entityType: 'verification_code', data: { count: rows.length }, ip: req.ip });
+    return { codes: rows.map((r) => ({ id: r.id, purpose: r.purpose, code: /(\d{6})/.exec(r.body)?.[1] ?? null, expiresAt: r.expires_at, createdAt: r.created_at,
+      attempts: r.attempts, user: { id: r.user_id, fullName: r.full_name, phone: r.phone, phoneVerified: !!r.phone_verified_at } })) };
+  });
+
+  // Issues a fresh code for a user (e.g. they called support). Valid 60 minutes; shown to the admin once.
+  app.post('/admin/users/:id/verification-code', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const u = requireSuperAdmin(req);
+    const { id } = parse(z.object({ id: uuid }), req.params);
+    const d = parse(z.object({ purpose: z.enum(['verify_phone', 'reset_password']) }), req.body);
+    const target = await one(pool, `SELECT id, phone, phone_verified_at, status FROM users WHERE id = $1`, [id]);
+    if (!target || target.status !== 'active') throw notFound('المستخدم غير موجود أو موقوف');
+    if (d.purpose === 'verify_phone' && target.phone_verified_at) throw conflict('ALREADY_VERIFIED', 'الحساب مفعّل مسبقاً');
+    const code = await issueCode(id, d.purpose, target.phone, 60);
+    await audit(pool, { actor: u.id, action: 'admin.verification_code_issue', entityType: 'user', entityId: id, data: { purpose: d.purpose }, ip: req.ip });
+    return { code, purpose: d.purpose, validMinutes: 60, phone: target.phone };
+  });
+
+  // Manual verification of a user's phone by the platform admin.
+  app.post('/admin/users/:id/verify-phone', async (req) => {
+    const u = requireSuperAdmin(req);
+    const { id } = parse(z.object({ id: uuid }), req.params);
+    const r = await pool.query(`UPDATE users SET phone_verified_at = now(), updated_at = now() WHERE id = $1 AND phone_verified_at IS NULL`, [id]);
+    if (!r.rowCount) throw conflict('ALREADY_VERIFIED', 'الحساب مفعّل مسبقاً أو غير موجود');
+    await pool.query(`UPDATE verification_codes SET used_at = now() WHERE user_id = $1 AND purpose = 'verify_phone' AND used_at IS NULL`, [id]);
+    await audit(pool, { actor: u.id, action: 'admin.verify_phone', entityType: 'user', entityId: id, ip: req.ip });
+    const n = new Notifier(pool);
+    await n.add({ userId: id, type: 'account_verified', title: 'تم تفعيل حسابك', body: 'فعّلت إدارة المنصة حسابك. يمكنك الآن استخدام جميع الخدمات.', link: '/associations' });
+    n.flush();
     return { ok: true };
   });
 

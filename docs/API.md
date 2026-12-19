@@ -167,6 +167,14 @@ Socket.IO (`path: /api/socket.io`, cookie auth). Client → server: `association
 | GET | /associations/:id/invitations/whatsapp | manager / platform admin | sent-invitation log with delivery status |
 | GET/POST | /whatsapp/webhook | Meta | verification handshake / signed delivery-status updates |
 
+## Verification codes (platform admin; no SMS provider)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /admin/verification-codes | valid, unused verification / reset codes with user name and phone (audited) |
+| POST | /admin/users/:id/verification-code | `{purpose: verify_phone|reset_password}` → issues a new 60-minute code, returned once (audited) |
+| POST | /admin/users/:id/verify-phone | mark the phone verified without a code (audited, user notified) |
+
 ## Plans & subscriptions
 
 | Method | Path | Who | Purpose |

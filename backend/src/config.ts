@@ -41,5 +41,7 @@ export const config = {
     apiSecret: process.env.LIVEKIT_API_SECRET ?? '',
   },
   trustProxy: process.env.TRUST_PROXY ?? 'loopback,uniquelocal',
+  // Global requests per minute per client IP (raise when many users share one carrier/office IP).
+  rateLimitMax: Number(process.env.RATE_LIMIT_MAX ?? 300),
   exposeDevCodes: !isProd && process.env.EXPOSE_DEV_CODES !== 'false',
 };
