@@ -24,7 +24,7 @@ type DashAssoc = {
 };
 type Ref = { id: string; associationId: string; associationName: string };
 type Dash = {
-  summary: { managedCount: number; participatingCount: number; pendingApplications: number; myCurrentDue: string; myOverdue: string; myPaidTotal: string; nextDueDate: string | null; canCreateAssociations: boolean };
+  summary: { isPlatformAdmin?: boolean; managedCount: number; participatingCount: number; pendingApplications: number; myCurrentDue: string; myOverdue: string; myPaidTotal: string; nextDueDate: string | null; canCreateAssociations: boolean };
   associations: DashAssoc[];
   actions: {
     votes: (Ref & { title: string; closesAt: string })[];
@@ -64,7 +64,7 @@ export default function MyDashboard() {
   return (
     <div data-testid="my-dashboard">
       <PageHeader title="لوحتي" subtitle={`مرحباً ${user?.fullName.split(' ')[0] ?? ''} — الجمعيات التي تديرها والتي تشارك فيها`}
-        actions={data?.summary.canCreateAssociations ? <LinkButton href="/admin/associations/new" size="sm" icon={<Plus className="h-4 w-4" />}>جمعية جديدة</LinkButton> : undefined} />
+        actions={data?.summary.canCreateAssociations ? <LinkButton href="/associations/new" size="sm" icon={<Plus className="h-4 w-4" />}>جمعية جديدة</LinkButton> : undefined} />
 
       {loading && !data ? <PageSkeleton /> : error ? <ErrorState error={error} onRetry={reload} /> : data && (
         <div className="space-y-2">
@@ -76,11 +76,11 @@ export default function MyDashboard() {
             <StatCard label="متأخر عليّ" value={data.summary.myOverdue} money icon={<AlertTriangle className="h-4 w-4" />} tone={isZero(data.summary.myOverdue) ? 'neutral' : 'danger'} />
           </div>
 
-          {data.summary.canCreateAssociations && (
+          {data.summary.isPlatformAdmin && (
             <Card className="mt-3">
               <div className="flex flex-wrap items-center gap-3">
                 <ShieldCheck className="h-5 w-5 text-amber-600" aria-hidden />
-                <p className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-300">لديك صلاحية إدارة المنصة: يمكنك إنشاء جمعيات وتعيين نفسك مديراً لها والمشاركة فيها بحصة.</p>
+                <p className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-300">لديك صلاحية إدارة المنصة: تستطيع الاطلاع على جميع الجمعيات وإدارتها من «لوحة المنصة ← الجمعيات».</p>
                 <LinkButton href="/admin" size="sm" variant="secondary">لوحة المنصة</LinkButton>
               </div>
             </Card>
@@ -102,8 +102,8 @@ export default function MyDashboard() {
           <SectionTitle>جمعيات أديرها</SectionTitle>
           {managed.length === 0 ? (
             <EmptyState icon={<Crown className="h-6 w-6" />} title="لا تدير أي جمعية حالياً"
-              description={data.summary.canCreateAssociations ? 'أنشئ جمعية واختر «أنا» كمدير لها.' : 'يعيّن مدير المنصة مديري الجمعيات.'}
-              action={data.summary.canCreateAssociations ? <LinkButton href="/admin/associations/new" icon={<Plus className="h-4 w-4" />}>إنشاء جمعية</LinkButton> : undefined} />
+              description={data.summary.canCreateAssociations ? 'أنشئ جمعيتك وستكون مديرها تلقائياً، أو انتظر أن يُسند إليك مدير آخر إدارة جمعية.' : 'إنشاء الجمعيات متاح حالياً لإدارة المنصة فقط.'}
+              action={data.summary.canCreateAssociations ? <LinkButton href="/associations/new" icon={<Plus className="h-4 w-4" />}>إنشاء جمعية</LinkButton> : undefined} />
           ) : (
             <ul className="space-y-3">
               {managed.map((a) => (

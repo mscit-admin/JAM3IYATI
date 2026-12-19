@@ -51,13 +51,16 @@
 | GET | /invitations/:code | user | invitation preview (name and terms only) |
 | POST | /applications | user | `{inviteCode, message?}` |
 | POST | /applications/:appId/cancel | applicant | cancel pending application |
-| GET | /associations/:id | member | dashboard (aggregate); admins get an extra `admin` block and `inviteCode` |
+| GET | /associations/:id | member / super | dashboard (aggregate); managers and platform admins get an extra `admin` block and `inviteCode`; `platformView: true` when a platform admin views an association they don't manage |
 | GET | /associations/:id/rounds | member | schedule with recipients and swap markers |
 | GET | /associations/:id/members | member | names/roles (admins also get phone/e-mail) |
 | PATCH | /associations/:id/members/:membershipId | admin | `{slots}` or `{remove: true}` before roster lock |
 | GET | /associations/:id/applications | admin | applications (filter `status`) |
 | POST | /associations/:id/applications/:appId/decision | admin | `{decision: approve|reject, note?, slots}` |
 | POST | /associations/:id/registration | admin / super | `{open}` |
+| POST | /associations | any user | create own association (same body as the platform endpoint, without `adminUserId`; `adminSlots` = my shares). Creator becomes manager. 403 if the platform switch is off, 409 `ASSOCIATION_LIMIT` above the per-user limit |
+| PATCH | /associations/:id | manager / super | edit settings (financial fields frozen after activation) |
+| POST | /associations/:id/admin | manager / super | hand over management: `{userId}` of a member, or `{phone}` of any registered user |
 | POST | /associations/:id/activate | admin / super | lock roster, generate slots/rounds/obligations |
 | POST | /associations/:id/announcements | admin | `{title, body, notify}` |
 

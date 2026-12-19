@@ -1,14 +1,14 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, KeyRound, Users } from 'lucide-react';
+import { Building2, KeyRound, Plus, Users } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { api, errorMessage } from '@/lib/api';
 import type { MyApplication, MyAssociation } from '@/lib/types';
 import { PageHeader, SectionTitle } from '@/components/ui/PageHeader';
 import { Card, LinkCard } from '@/components/ui/Card';
 import { StatusBadge, Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
+import { Button, LinkButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/ui/States';
 import { useConfirm } from '@/components/ui/Sheet';
@@ -22,7 +22,7 @@ export default function MyAssociationsPage() {
   const router = useRouter();
   const toast = useToast();
   const { user } = useAuth();
-  const { data, error, loading, reload } = useApi<{ associations: MyAssociation[]; applications: MyApplication[] }>('/me/associations');
+  const { data, error, loading, reload } = useApi<{ associations: MyAssociation[]; applications: MyApplication[]; canCreateAssociations?: boolean }>('/me/associations');
   const [code, setCode] = useState('');
   const [codeErr, setCodeErr] = useState<string>();
   const confirm = useConfirm();
@@ -40,7 +40,8 @@ export default function MyAssociationsPage() {
   return (
     <div>
       <AdSlot placement="home_top" className="mb-5" />
-      <PageHeader title={`أهلاً ${user?.fullName.split(' ')[0] ?? ''}`} subtitle="جمعياتك وطلبات الانضمام في مكان واحد" />
+      <PageHeader title={`أهلاً ${user?.fullName.split(' ')[0] ?? ''}`} subtitle="جمعياتك وطلبات الانضمام في مكان واحد"
+        actions={data?.canCreateAssociations ? <LinkButton href="/associations/new" size="sm" icon={<Plus className="h-4 w-4" />}>إنشاء جمعية</LinkButton> : undefined} />
 
       <Card className="mb-5">
         <form onSubmit={join} className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -55,7 +56,8 @@ export default function MyAssociationsPage() {
           <SectionTitle>جمعياتي</SectionTitle>
           {data!.associations.length === 0 ? (
             <EmptyState icon={<Building2 className="h-6 w-6" />} title="لست عضواً في أي جمعية بعد"
-              description="اطلب من مدير الجمعية رمز الدعوة ثم أدخله في الحقل أعلاه لتقديم طلب الانضمام." />
+              description="اطلب من مدير الجمعية رمز الدعوة ثم أدخله في الحقل أعلاه لتقديم طلب الانضمام، أو أنشئ جمعيتك الخاصة."
+              action={data?.canCreateAssociations ? <LinkButton href="/associations/new" icon={<Plus className="h-4 w-4" />}>إنشاء جمعية</LinkButton> : undefined} />
           ) : (
             <ul className="space-y-3">
               {data!.associations.map((a) => (

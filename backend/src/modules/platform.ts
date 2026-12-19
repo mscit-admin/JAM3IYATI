@@ -15,6 +15,8 @@ const SETTINGS_SCHEMA = z.object({
   adsEnabled: z.boolean().optional(),
   maintenanceMessage: z.string().trim().max(300).nullable().optional(),
   minPasswordLength: z.number().int().min(10).max(64).optional(),
+  usersCanCreateAssociations: z.boolean().optional(),
+  maxAssociationsPerUser: z.number().int().min(1).max(1000).optional(),
 });
 
 export default async function platformRoutes(app: FastifyInstance) {

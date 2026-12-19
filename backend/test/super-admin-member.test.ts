@@ -47,11 +47,11 @@ describe('Super administrator as manager and participant', () => {
     await otherAdmin.post(`/api/associations/${o.body.association.id}/applications/${ap.body.application.id}/decision`, { decision: 'approve', slots: 1 });
     await otherAdmin.post(`/api/associations/${o.body.association.id}/registration`, { open: false });
     expect((await otherAdmin.post(`/api/associations/${o.body.association.id}/activate`, {})).status).toBe(200);
-    // There he is a member only: no admin powers.
-    expect((await sa.get(`/api/associations/${o.body.association.id}/payments`)).status).toBe(403);
+    // There he is an ordinary member; as platform admin he also has oversight of it.
+    expect((await sa.get(`/api/associations/${o.body.association.id}/payments`)).status).toBe(200);
     expect((await sa.get(`/api/associations/${o.body.association.id}/my-contributions`)).body.contributions).toHaveLength(2);
-    // And still no access to associations he is not part of.
-    expect((await sa.get(`/api/associations/${other.associationId}`)).status).toBe(404);
+    // Platform oversight extends to associations he is not part of.
+    expect((await sa.get(`/api/associations/${other.associationId}`)).body.platformView).toBe(true);
 
     // 3) Personal dashboard
     const d = await sa.get('/api/me/dashboard');
@@ -66,8 +66,8 @@ describe('Super administrator as manager and participant', () => {
     // Other members' identities never appear on his personal dashboard.
     expect(JSON.stringify(d.body)).not.toContain(m1.user.fullName);
 
-    // An ordinary member's dashboard cannot create associations.
+    // Ordinary users may create their own associations too (platform setting, on by default), but are not platform admins.
     const md = await m1.get('/api/me/dashboard');
-    expect(md.body.summary).toEqual(expect.objectContaining({ managedCount: 0, participatingCount: 1, canCreateAssociations: false }));
+    expect(md.body.summary).toEqual(expect.objectContaining({ managedCount: 0, participatingCount: 1, canCreateAssociations: true, isPlatformAdmin: false }));
   });
 });

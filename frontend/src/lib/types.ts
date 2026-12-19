@@ -17,7 +17,7 @@ export type MyAssociation = Association & { myRole: 'admin' | 'member'; mySlots:
 export type MyApplication = { id: string; status: string; createdAt: string; decisionNote: string | null; association: { id: string; name: string } };
 
 export type Dashboard = {
-  association: Association; myRole: 'admin' | 'member'; membersCount: number; totalRounds: number;
+  association: Association; myRole: 'admin' | 'member'; platformView?: boolean; membersCount: number; totalRounds: number;
   currentRound: { id: string; roundNo: number; dueDate: string; status: string; recipientName: string | null; isMine: boolean } | null;
   nextRound: { roundNo: number; dueDate: string; recipientName: string | null } | null;
   collection: { expected: Money; collected: Money; remaining: Money; progressPct: number; disbursed: Money } | null;

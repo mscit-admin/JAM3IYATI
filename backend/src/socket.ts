@@ -38,6 +38,8 @@ export function attachSocket(server: HttpServer) {
 
     const membership = async (associationId: unknown) => {
       if (typeof associationId !== 'string' || !/^[0-9a-f-]{36}$/i.test(associationId)) return null;
+      // Super administrators oversee every association.
+      if (user.isSuperAdmin) return (await one(pool, `SELECT id FROM associations WHERE id = $1`, [associationId])) ? { role: 'admin' } : null;
       return one(pool, `SELECT m.role FROM memberships m JOIN associations a ON a.id = m.association_id
         WHERE m.association_id = $1 AND m.user_id = $2 AND m.status = 'active' AND a.status <> 'archived'`, [associationId, user.id]);
     };

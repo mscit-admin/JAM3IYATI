@@ -49,7 +49,7 @@ const baseSchema = z.object({
   name: z.string().trim().min(3).max(120),
   description: z.string().trim().max(2000).optional().nullable(),
   contribution: money,
-  currency: z.string().regex(/^[A-Z]{3}$/).default('LYD'),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(), // default applied on creation only: on edits, absent = unchanged
   slotsCount: z.number().int().min(2).max(120),
   startDate: isoDate,
   dueDay: z.number().int().min(1).max(28),
@@ -177,28 +177,110 @@ async function dashboard(db: Db, a: any, m: { role: string; user_id: string }) {
   return out;
 }
 
+const createSchema = baseSchema.extend({
+  currency: z.string().regex(/^[A-Z]{3}$/).default('LYD'),
+  adminSlots: z.number().int().min(0).max(10).default(0),
+  status: z.enum(['draft', 'registration_open']).default('draft'),
+});
+
+/** Creates an association with `adminUserId` as its manager. Used by the platform and by any user creating their own. */
+async function createAssociationRecord(c: Db, actor: AuthUser, d: z.infer<typeof createSchema>, adminUserId: string, ip: string) {
+  const contribution = parseMoney(d.contribution);
+  if (contribution <= 0n) throw badRequest('INVALID_AMOUNT', 'قيمة القسط يجب أن تكون أكبر من صفر');
+  const admin = await one(c, `SELECT id, status FROM users WHERE id = $1`, [adminUserId]);
+  if (!admin || admin.status !== 'active') throw badRequest('INVALID_ADMIN', 'مدير الجمعية غير موجود أو غير نشط');
+  const a = await one(c, `INSERT INTO associations(name, description, contribution_minor, currency, slots_count, start_date, due_day, duration_months,
+      draw_method, capacity, voting_policy, partial_payout_policy, status, invite_code, notes, created_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$5,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+    [d.name, d.description ?? null, contribution.toString(), d.currency, d.slotsCount, d.startDate, d.dueDay, d.drawMethod,
+      d.capacity ?? d.slotsCount, JSON.stringify({ ...DEFAULT_VOTING_POLICY, ...d.votingPolicy }),
+      JSON.stringify({ ...DEFAULT_PARTIAL_PAYOUT_POLICY, ...d.partialPayoutPolicy }), d.status, inviteCode(), d.notes ?? null, actor.id]);
+  await c.query(`INSERT INTO memberships(association_id, user_id, role, slots) VALUES ($1,$2,'admin',$3)`, [a.id, adminUserId, d.adminSlots]);
+  await audit(c, { actor: actor.id, associationId: a.id, action: 'association.create', entityType: 'association', entityId: a.id, data: { ...d, adminUserId }, ip });
+  const n = new Notifier(c);
+  if (adminUserId !== actor.id) {
+    await n.add({ userId: adminUserId, associationId: a.id, type: 'admin_assigned', title: 'تم تعيينك مديراً لجمعية', body: `أصبحت مديراً لجمعية "${a.name}"`, link: `/associations/${a.id}` });
+  }
+  // Oversight: platform administrators are told about every new association.
+  const supers = (await many(c, `SELECT id FROM users WHERE is_super_admin AND status = 'active' AND id <> $1`, [actor.id])).map((r) => r.id);
+  await n.addMany(supers, { associationId: a.id, type: 'association_created', title: 'جمعية جديدة على المنصة',
+    body: `أنشأ ${actor.fullName} جمعية "${a.name}" (${d.slotsCount} حصة × ${formatMoney(contribution)})`, link: `/associations/${a.id}` });
+  return { a, n };
+}
+
+/** Edits association settings; financial terms are frozen once the roster is locked. */
+async function updateAssociationRecord(c: Db, actor: AuthUser, id: string, d: Partial<z.infer<typeof baseSchema>>, ip: string) {
+  const a = await getAssoc(c, id, true);
+  const financialFields = ['contribution', 'currency', 'slotsCount', 'startDate', 'dueDay', 'drawMethod'] as const;
+  if (a.roster_locked_at && financialFields.some((f) => d[f] !== undefined)) {
+    throw conflict('ROSTER_LOCKED', 'لا يمكن تعديل الإعدادات المالية بعد قفل قائمة الأعضاء وبدء الجمعية');
+  }
+  const merged = {
+    name: d.name ?? a.name, description: d.description !== undefined ? d.description : a.description,
+    contribution: d.contribution !== undefined ? parseMoney(d.contribution).toString() : a.contribution_minor,
+    currency: d.currency ?? a.currency, slotsCount: d.slotsCount ?? a.slots_count, startDate: d.startDate ?? a.start_date,
+    dueDay: d.dueDay ?? a.due_day, drawMethod: d.drawMethod ?? a.draw_method, capacity: d.capacity ?? a.capacity,
+    votingPolicy: { ...a.voting_policy, ...d.votingPolicy }, partialPayoutPolicy: { ...a.partial_payout_policy, ...d.partialPayoutPolicy },
+    notes: d.notes !== undefined ? d.notes : a.notes,
+  };
+  if (BigInt(merged.contribution) <= 0n) throw badRequest('INVALID_AMOUNT', 'قيمة القسط يجب أن تكون أكبر من صفر');
+  const r = await one(c, `UPDATE associations SET name=$2, description=$3, contribution_minor=$4, currency=$5, slots_count=$6, duration_months=$6,
+    start_date=$7, due_day=$8, draw_method=$9, capacity=$10, voting_policy=$11, partial_payout_policy=$12, notes=$13, updated_at=now() WHERE id=$1 RETURNING *`,
+    [id, merged.name, merged.description, merged.contribution, merged.currency, merged.slotsCount, merged.startDate, merged.dueDay,
+      merged.drawMethod, merged.capacity, JSON.stringify(merged.votingPolicy), JSON.stringify(merged.partialPayoutPolicy), merged.notes]);
+  await audit(c, { actor: actor.id, associationId: id, action: 'association.update', entityType: 'association', entityId: id, data: { before: assocDto(a), changes: d }, ip });
+  return r;
+}
+
+/**
+ * Hands management of an association to `targetUserId`. The previous manager keeps any participation
+ * shares as an ordinary member; without shares they leave the association.
+ */
+async function assignAdminRecord(c: Db, actor: AuthUser, id: string, targetUserId: string, ip: string) {
+  const a = await getAssoc(c, id, true);
+  const target = await one(c, `SELECT id, full_name FROM users WHERE id = $1 AND status = 'active'`, [targetUserId]);
+  if (!target) throw badRequest('INVALID_USER', 'المستخدم غير موجود أو غير نشط');
+  const old = await one(c, `SELECT * FROM memberships WHERE association_id = $1 AND role = 'admin' AND status = 'active'`, [id]);
+  if (old?.user_id === targetUserId) return null;
+  if (old) await c.query(`UPDATE memberships SET role = 'member', status = CASE WHEN slots > 0 THEN 'active' ELSE 'removed' END WHERE id = $1`, [old.id]);
+  const existing = await one(c, `SELECT * FROM memberships WHERE association_id = $1 AND user_id = $2`, [id, targetUserId]);
+  if (existing) await c.query(`UPDATE memberships SET role = 'admin', status = 'active' WHERE id = $1`, [existing.id]);
+  else await c.query(`INSERT INTO memberships(association_id, user_id, role, slots) VALUES ($1,$2,'admin',0)`, [id, targetUserId]);
+  await audit(c, { actor: actor.id, associationId: id, action: 'association.assign_admin', entityType: 'association', entityId: id, data: { from: old?.user_id ?? null, to: targetUserId }, ip });
+  const n = new Notifier(c);
+  await n.add({ userId: targetUserId, associationId: id, type: 'admin_assigned', title: 'تم تعيينك مديراً لجمعية', body: `أصبحت مديراً لجمعية "${a.name}"`, link: `/associations/${id}` });
+  if (old && old.user_id !== actor.id) {
+    await n.add({ userId: old.user_id, associationId: id, type: 'admin_replaced', title: 'تم نقل إدارة الجمعية', body: `أصبح ${target.full_name} مديراً لجمعية "${a.name}"`, link: old.slots > 0 ? `/associations/${id}` : '/associations' });
+  }
+  return n;
+}
+
+async function platformSetting<T>(db: Db, key: string, fallback: T): Promise<T> {
+  const r = await one(db, `SELECT value FROM platform_settings WHERE key = $1`, [key]);
+  return (r?.value ?? fallback) as T;
+}
+
 export default async function associationRoutes(app: FastifyInstance) {
   // ───── Super administrator: platform association management ─────
   app.post('/admin/associations', async (req, reply) => {
     const u = requireSuperAdmin(req);
-    const d = parse(baseSchema.extend({ adminUserId: uuid, adminSlots: z.number().int().min(0).max(10).default(0), status: z.enum(['draft', 'registration_open']).default('draft') }), req.body);
-    const contribution = parseMoney(d.contribution);
-    if (contribution <= 0n) throw badRequest('INVALID_AMOUNT', 'قيمة القسط يجب أن تكون أكبر من صفر');
-    const created = await tx(async (c) => {
-      const admin = await one(c, `SELECT id, status FROM users WHERE id = $1`, [d.adminUserId]);
-      if (!admin || admin.status !== 'active') throw badRequest('INVALID_ADMIN', 'مدير الجمعية غير موجود أو غير نشط');
-      const a = await one(c, `INSERT INTO associations(name, description, contribution_minor, currency, slots_count, start_date, due_day, duration_months,
-          draw_method, capacity, voting_policy, partial_payout_policy, status, invite_code, notes, created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$5,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-        [d.name, d.description ?? null, contribution.toString(), d.currency, d.slotsCount, d.startDate, d.dueDay, d.drawMethod,
-          d.capacity ?? d.slotsCount, JSON.stringify({ ...DEFAULT_VOTING_POLICY, ...d.votingPolicy }),
-          JSON.stringify({ ...DEFAULT_PARTIAL_PAYOUT_POLICY, ...d.partialPayoutPolicy }), d.status, inviteCode(), d.notes ?? null, u.id]);
-      await c.query(`INSERT INTO memberships(association_id, user_id, role, slots) VALUES ($1,$2,'admin',$3)`, [a.id, d.adminUserId, d.adminSlots]);
-      await audit(c, { actor: u.id, associationId: a.id, action: 'association.create', entityType: 'association', entityId: a.id, data: { ...d }, ip: req.ip });
-      const n = new Notifier(c);
-      await n.add({ userId: d.adminUserId, associationId: a.id, type: 'admin_assigned', title: 'تم تعيينك مديراً لجمعية', body: `أصبحت مديراً لجمعية "${a.name}"`, link: `/associations/${a.id}` });
-      return { a, n };
-    });
+    const d = parse(createSchema.extend({ adminUserId: uuid }), req.body);
+    const created = await tx((c) => createAssociationRecord(c, u, d, d.adminUserId, req.ip));
+    created.n.flush();
+    return reply.code(201).send({ association: { ...assocDto(created.a), inviteCode: created.a.invite_code } });
+  });
+
+  // Any signed-in user can create an association; the creator becomes its manager.
+  app.post('/associations', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const u = requireUser(req);
+    const d = parse(createSchema, req.body);
+    if (!u.isSuperAdmin) {
+      if (!(await platformSetting(pool, 'usersCanCreateAssociations', true))) throw forbidden('إنشاء الجمعيات متاح حالياً لإدارة المنصة فقط');
+      const max = Number(await platformSetting(pool, 'maxAssociationsPerUser', 10));
+      const mine = await one(pool, `SELECT count(*)::int AS n FROM associations WHERE created_by = $1 AND status NOT IN ('completed','archived')`, [u.id]);
+      if (mine.n >= max) throw conflict('ASSOCIATION_LIMIT', `وصلت إلى الحد الأقصى للجمعيات المفتوحة التي يمكنك إنشاؤها (${max})`);
+    }
+    const created = await tx((c) => createAssociationRecord(c, u, d, u.id, req.ip));
     created.n.flush();
     return reply.code(201).send({ association: { ...assocDto(created.a), inviteCode: created.a.invite_code } });
   });
@@ -233,27 +315,18 @@ export default async function associationRoutes(app: FastifyInstance) {
     const u = requireSuperAdmin(req);
     const { id } = req.params as { id: string };
     const d = parse(baseSchema.partial(), req.body);
-    const updated = await tx(async (c) => {
-      const a = await getAssoc(c, id, true);
-      const financialFields = ['contribution', 'currency', 'slotsCount', 'startDate', 'dueDay', 'drawMethod'] as const;
-      if (a.roster_locked_at && financialFields.some((f) => d[f] !== undefined)) {
-        throw conflict('ROSTER_LOCKED', 'لا يمكن تعديل الإعدادات المالية بعد قفل قائمة الأعضاء وبدء الجمعية');
-      }
-      const merged = {
-        name: d.name ?? a.name, description: d.description !== undefined ? d.description : a.description,
-        contribution: d.contribution !== undefined ? parseMoney(d.contribution).toString() : a.contribution_minor,
-        currency: d.currency ?? a.currency, slotsCount: d.slotsCount ?? a.slots_count, startDate: d.startDate ?? a.start_date,
-        dueDay: d.dueDay ?? a.due_day, drawMethod: d.drawMethod ?? a.draw_method, capacity: d.capacity ?? a.capacity,
-        votingPolicy: { ...a.voting_policy, ...d.votingPolicy }, partialPayoutPolicy: { ...a.partial_payout_policy, ...d.partialPayoutPolicy },
-        notes: d.notes !== undefined ? d.notes : a.notes,
-      };
-      const r = await one(c, `UPDATE associations SET name=$2, description=$3, contribution_minor=$4, currency=$5, slots_count=$6, duration_months=$6,
-        start_date=$7, due_day=$8, draw_method=$9, capacity=$10, voting_policy=$11, partial_payout_policy=$12, notes=$13, updated_at=now() WHERE id=$1 RETURNING *`,
-        [id, merged.name, merged.description, merged.contribution, merged.currency, merged.slotsCount, merged.startDate, merged.dueDay,
-          merged.drawMethod, merged.capacity, JSON.stringify(merged.votingPolicy), JSON.stringify(merged.partialPayoutPolicy), merged.notes]);
-      await audit(c, { actor: u.id, associationId: id, action: 'association.update', entityType: 'association', entityId: id, data: { before: assocDto(a), changes: d }, ip: req.ip });
-      return r;
-    });
+    const updated = await tx((c) => updateAssociationRecord(c, u, id, d, req.ip));
+    return { association: assocDto(updated) };
+  });
+
+  // The association's manager edits its settings.
+  app.patch('/associations/:id', async (req) => {
+    const u = requireUser(req);
+    const { id } = req.params as { id: string };
+    await requireMembership(pool, u, id, 'admin');
+    const d = parse(baseSchema.partial(), req.body);
+    const updated = await tx((c) => updateAssociationRecord(c, u, id, d, req.ip));
+    emitToAssociation(id, 'association:updated', { id });
     return { association: assocDto(updated) };
   });
 
@@ -274,26 +347,32 @@ export default async function associationRoutes(app: FastifyInstance) {
     const u = requireSuperAdmin(req);
     const { id } = req.params as { id: string };
     const d = parse(z.object({ userId: uuid }), req.body);
-    const n = await tx(async (c) => {
-      const a = await getAssoc(c, id, true);
-      const target = await one(c, `SELECT id FROM users WHERE id = $1 AND status = 'active'`, [d.userId]);
-      if (!target) throw badRequest('INVALID_USER', 'المستخدم غير موجود');
-      const old = await one(c, `SELECT * FROM memberships WHERE association_id = $1 AND role = 'admin' AND status = 'active'`, [id]);
-      if (old?.user_id === d.userId) return null;
-      if (old) {
-        // Previous admin keeps any participation slots as an ordinary member.
-        await c.query(`UPDATE memberships SET role = 'member', status = CASE WHEN slots > 0 THEN 'active' ELSE 'removed' END WHERE id = $1`, [old.id]);
-      }
-      const existing = await one(c, `SELECT * FROM memberships WHERE association_id = $1 AND user_id = $2`, [id, d.userId]);
-      if (existing) await c.query(`UPDATE memberships SET role = 'admin', status = 'active' WHERE id = $1`, [existing.id]);
-      else await c.query(`INSERT INTO memberships(association_id, user_id, role, slots) VALUES ($1,$2,'admin',0)`, [id, d.userId]);
-      await audit(c, { actor: u.id, associationId: id, action: 'association.assign_admin', entityType: 'association', entityId: id, data: { from: old?.user_id ?? null, to: d.userId }, ip: req.ip });
-      const n = new Notifier(c);
-      await n.add({ userId: d.userId, associationId: id, type: 'admin_assigned', title: 'تم تعيينك مديراً لجمعية', body: `أصبحت مديراً لجمعية "${a.name}"`, link: `/associations/${id}` });
-      return n;
-    });
+    const n = await tx((c) => assignAdminRecord(c, u, id, d.userId, req.ip));
     n?.flush();
     return { ok: true };
+  });
+
+  // The current manager (or a super admin) hands management to a member, or to any user by exact phone number.
+  app.post('/associations/:id/admin', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const u = requireUser(req);
+    const { id } = parse(z.object({ id: uuid }), req.params);
+    await requireMembership(pool, u, id, 'admin');
+    const d = parse(z.object({ userId: uuid.optional(), phone: z.string().trim().transform((s) => s.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\+?[0-9]{8,15}$/, 'رقم الهاتف غير صالح')).optional() })
+      .refine((x) => !!x.userId !== !!x.phone, { message: 'اختر عضواً أو أدخل رقم هاتف' }), req.body);
+    let targetId: string;
+    if (d.userId) {
+      const m = await one(pool, `SELECT user_id FROM memberships WHERE association_id = $1 AND user_id = $2 AND status = 'active'`, [id, d.userId]);
+      if (!m) throw badRequest('NOT_A_MEMBER', 'هذا المستخدم ليس عضواً في الجمعية. استخدم رقم هاتفه بدلاً من ذلك');
+      targetId = d.userId;
+    } else {
+      const t = await one(pool, `SELECT id FROM users WHERE phone = $1 AND status = 'active'`, [d.phone]);
+      if (!t) throw notFound('لا يوجد حساب نشط بهذا الرقم. اطلب من الشخص التسجيل في المنصة أولاً');
+      targetId = t.id;
+    }
+    const n = await tx((c) => assignAdminRecord(c, u, id, targetId, req.ip));
+    n?.flush();
+    emitToAssociation(id, 'association:updated', { id });
+    return { ok: true, changed: !!n };
   });
 
   // ───── Association administrator (or super admin) activation / roster lock ─────
@@ -333,6 +412,7 @@ export default async function associationRoutes(app: FastifyInstance) {
       FROM membership_applications ap JOIN associations a ON a.id = ap.association_id
       WHERE ap.user_id = $1 ORDER BY ap.created_at DESC LIMIT 50`, [u.id]);
     return {
+      canCreateAssociations: u.isSuperAdmin || !!(await platformSetting(pool, 'usersCanCreateAssociations', true)),
       associations: rows.map((a) => ({ ...assocDto(a), myRole: a.role, mySlots: a.slots })),
       applications: apps.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at, decisionNote: x.decision_note, association: { id: x.association_id, name: x.name } })),
     };
@@ -412,7 +492,8 @@ export default async function associationRoutes(app: FastifyInstance) {
         participatingCount: rows.filter((a) => a.slots > 0).length,
         pendingApplications,
         myCurrentDue: formatMoney(dueNow), myOverdue: formatMoney(overdue), myPaidTotal: formatMoney(paidTotal), nextDueDate: nextDue,
-        canCreateAssociations: u.isSuperAdmin,
+        canCreateAssociations: u.isSuperAdmin || !!(await platformSetting(pool, 'usersCanCreateAssociations', true)),
+        isPlatformAdmin: u.isSuperAdmin,
       },
       associations, actions,
     };
@@ -425,6 +506,8 @@ export default async function associationRoutes(app: FastifyInstance) {
     const a = await getAssoc(pool, id);
     const res = await dashboard(pool, a, m);
     if (m.role === 'admin') res.association.inviteCode = a.invite_code;
+    // A super administrator viewing an association they do not personally manage.
+    res.platformView = !!m.platformView && !(await one(pool, `SELECT 1 FROM memberships WHERE association_id = $1 AND user_id = $2 AND role = 'admin' AND status = 'active'`, [id, u.id]));
     return res;
   });
 

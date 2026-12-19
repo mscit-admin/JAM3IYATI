@@ -144,7 +144,7 @@ describe('Partial payouts & recipient confirmation', () => {
     const form = () => new Multipart().field('amountReceived', '9700').field('note', 'وصلني المبلغ').file('evidence', 'bank.jpg', JPEG);
     expect((await late.post(`${base}/disbursements/${did}/confirm`, form())).status).toBe(403);
     expect((await w.admin.post(`${base}/disbursements/${did}/confirm`, form())).status).toBe(403);
-    expect((await w.superAdmin.post(`${base}/disbursements/${did}/confirm`, form())).status).toBe(404);
+    expect((await w.superAdmin.post(`${base}/disbursements/${did}/confirm`, form())).status).toBe(403); // oversight, not proxy
     expect((await recipient.post(`${base}/disbursements/${did}/confirm`, new Multipart().field('amountReceived', '9700.001'))).status).toBe(400);
     const conf = await recipient.post(`${base}/disbursements/${did}/confirm`, form());
     expect(conf.status).toBe(200);

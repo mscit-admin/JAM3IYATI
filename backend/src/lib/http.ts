@@ -27,14 +27,27 @@ export function requireSuperAdmin(req: FastifyRequest): AuthUser {
   return u;
 }
 
-export type Membership = { id: string; association_id: string; user_id: string; role: 'admin' | 'member'; status: string; slots: number };
+export type Membership = { id: string | null; association_id: string; user_id: string; role: 'admin' | 'member'; status: string; slots: number; platformView?: boolean };
 
 /**
  * Object-level, tenant-scoped authorization. Every association-scoped endpoint calls this.
  * Non-members get 404 (not 403) so association existence is not leaked across tenants.
+ *
+ * Super administrators have unrestricted oversight: they can open and manage every association
+ * (role 'admin', platformView = true) without being a member. Member-only actions (paying, voting,
+ * consenting, accepting a payout, confirming receipt) are still checked against the acting user's own
+ * records in each handler, so nobody — including a super administrator — can act on a member's behalf.
  */
 export async function requireMembership(db: Db, user: AuthUser, associationId: string, need: 'member' | 'admin' = 'member'): Promise<Membership> {
   if (!/^[0-9a-f-]{36}$/i.test(associationId)) throw notFound();
+  if (user.isSuperAdmin) {
+    const row = await one<{ id: string; m_id: string | null; slots: number | null }>(db,
+      `SELECT a.id, m.id AS m_id, m.slots FROM associations a
+       LEFT JOIN memberships m ON m.association_id = a.id AND m.user_id = $2 AND m.status = 'active'
+       WHERE a.id = $1`, [associationId, user.id]);
+    if (!row) throw notFound('الجمعية غير موجودة');
+    return { id: row.m_id, association_id: associationId, user_id: user.id, role: 'admin', status: 'active', slots: row.slots ?? 0, platformView: true };
+  }
   const m = await one<Membership>(db,
     `SELECT m.* FROM memberships m JOIN associations a ON a.id = m.association_id
      WHERE m.association_id = $1 AND m.user_id = $2 AND m.status = 'active' AND a.status <> 'archived'`, [associationId, user.id]);

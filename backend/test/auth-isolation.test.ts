@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest';
-import { getApp, createUser, activeAssociation, Client, PASSWORD } from './helpers.js';
+import { getApp, createUser, activeAssociation, Client, PASSWORD, Multipart } from './helpers.js';
 import { pool } from '../src/lib/db.js';
 
 afterAll(async () => { await (await getApp()).close(); await pool.end(); });
@@ -111,7 +111,7 @@ describe('Roles & multi-tenant isolation', () => {
     expect(notes.body.notifications.some((n: any) => n.type === 'application_rejected')).toBe(true);
   });
 
-  it('[QA-3] association administrator cannot create associations or use platform admin APIs', async () => {
+  it('[QA-3, revised] association administrators cannot use platform admin APIs (they create associations only through the user endpoint)', async () => {
     const w = await activeAssociation(2);
     const r = await w.admin.post('/api/admin/associations', { name: 'جمعية غير مصرح بها', contribution: '100', slotsCount: 2, startDate: '2026-12-01', dueDay: 1, drawMethod: 'full', adminUserId: w.admin.user.id });
     expect(r.status).toBe(403);
@@ -129,12 +129,26 @@ describe('Roles & multi-tenant isolation', () => {
     expect((await m.post(`/api/associations/${w.associationId}/reminders`, {})).status).toBe(403);
   });
 
-  it('super admin cannot act as a member: no voting, payout confirmation or payment approval in associations', async () => {
+  it('super admin oversees and can manage every association, but never acts on a member\'s behalf', async () => {
     const w = await activeAssociation(2);
-    expect((await w.superAdmin.get(`/api/associations/${w.associationId}/payments`)).status).toBe(404);
-    expect((await w.superAdmin.get(`/api/associations/${w.associationId}/votes`)).status).toBe(404);
-    // Platform-level metadata remains available.
-    expect((await w.superAdmin.get(`/api/admin/associations/${w.associationId}`)).status).toBe(200);
+    const base = `/api/associations/${w.associationId}`;
+    const outsider = await createUser('مدير منصة آخر', { superAdmin: true }); // not a member of anything
+    const dash = await outsider.get(base);
+    expect(dash.status).toBe(200);
+    expect(dash.body.platformView).toBe(true);
+    expect(dash.body.admin).toBeDefined();
+    for (const p of ['/payments', '/outstanding', '/members', '/applications', '/votes', '/swaps', '/payouts', '/reports/outstanding', '/reports/audit']) {
+      expect((await outsider.get(base + p)).status, p).toBe(200);
+    }
+    const members = await outsider.get(`${base}/members`);
+    expect(members.body.members.every((m: any) => m.phone)).toBe(true); // full detail, incl. contact data
+    // Can perform management actions (e.g. send reminders, schedule a draw)…
+    expect((await outsider.post(`${base}/reminders`, {})).status).toBe(200);
+    expect((await outsider.post(`${base}/draws`, { drawType: 'full' })).status).toBe(201);
+    // …but cannot pay, vote or confirm receipt for a member: those check the acting user's own records.
+    const ct = (await w.members[0].get(`${base}/my-contributions`)).body.contributions[0];
+    expect((await outsider.post(`${base}/contributions/${ct.id}/payments`, new Multipart().field('amount', '1').field('paymentDate', '2026-01-02').field('method', 'cash'))).status).toBe(404);
+    expect((await outsider.get(`${base}/my-contributions`)).body.contributions).toHaveLength(0);
   });
 
   it('locks the roster: financial config and membership cannot change after activation', async () => {

@@ -107,7 +107,7 @@ export default function AdminAssociationDetail() {
 
       <Card title={<span className="flex items-center gap-2"><UserCog className="h-5 w-5" aria-hidden />مدير الجمعية</span>}>
         {data.admin ? <p className="mb-3 text-sm">المدير الحالي: <b>{data.admin.fullName}</b> <span dir="ltr">{data.admin.phone}</span></p> : <Alert tone="warning" className="mb-3">لا يوجد مدير لهذه الجمعية.</Alert>}
-        {data.admin?.id === user?.id && <LinkButton href={`/associations/${id}`} variant="secondary" className="mb-3">فتح لوحة إدارة الجمعية</LinkButton>}
+        <LinkButton href={`/associations/${id}`} variant="secondary" className="mb-3">فتح لوحة إدارة الجمعية</LinkButton>
         <UserPicker label="تعيين مدير جديد" value={newAdmin} onChange={setNewAdmin} me={user && data.admin?.id !== user.id ? { id: user.id, fullName: user.fullName, phone: user.phone } : null} />
         {newAdmin && <Button className="mt-3" onClick={assign}>تعيين {newAdmin.fullName}</Button>}
       </Card>

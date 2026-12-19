@@ -4,50 +4,57 @@
 
 Legend: ✅ allowed · ❌ denied · 🔒 own records only · 📊 aggregate only (no member identities)
 
-| Capability | Super Administrator | Association Administrator | Association Member | Pending / rejected applicant |
+## Model (revised December 2026, at the owner's request)
+
+* **Every user** can create associations and manages **only** the associations they created or that were assigned to them. A user can be a manager of some associations and a member of others at the same time, and a member of an association they manage (participation shares).
+* **Assigning management:** an association's manager can hand management to one of its members or to any registered user by exact phone number; the platform administrator can assign any user. Each association has exactly one manager. The previous manager stays as an ordinary member if they hold shares, otherwise they leave the association.
+* **Platform administrator:** highest authority. Sees **every** association and everything in it (members and contact data, payments and receipts, outstanding balances, draws, votes, payouts, reports, audit) and can perform any management action, without being a member. The only limit: they cannot act **as a member on someone else's behalf** (pay, vote, consent to a swap, accept a partial payout, confirm receipt) — those actions are always checked against the acting user's own records.
+* Platform settings: `usersCanCreateAssociations` (default on) and `maxAssociationsPerUser` (default 10 open associations; platform admins unlimited). Platform admins are notified of each new association.
+
+| Capability | Super Administrator (platform) | Association manager (creator or assignee) | Association member | Pending / rejected applicant |
 |---|---|---|---|---|
 | **Platform** |||||
-| Create association | ✅ | ❌ (403) | ❌ | ❌ |
-| Edit association configuration | ✅ (financial fields locked after roster lock) | ❌ | ❌ | ❌ |
-| Assign / replace association administrator | ✅ | ❌ | ❌ | ❌ |
+| Create association | ✅ (and may appoint any user as manager) | ✅ any signed-in user — the creator becomes the manager (platform switch + per-user limit) | ✅ same | ✅ same |
+| Edit association configuration | ✅ every association (financial fields locked after roster lock) | ✅ own association | ❌ | ❌ |
+| Assign / replace association administrator | ✅ every association | ✅ hand over own association (to a member or any user by phone) | ❌ | ❌ |
 | Suspend / archive association | ✅ | ❌ | ❌ | ❌ |
 | Manage platform users (create, suspend, grant super admin) | ✅ | ❌ | ❌ | ❌ |
 | Platform settings, system status, backups | ✅ | ❌ | ❌ | ❌ |
 | Platform-wide audit log | ✅ | ❌ | ❌ | ❌ |
 | **Association access** |||||
-| View association dashboard | metadata only via `/admin/associations/:id` | ✅ + private admin panel | 📊 | ❌ (404) |
+| View association dashboard | ✅ every association | ✅ + private admin panel | 📊 | ❌ (404) |
 | Open / close registration, activate (lock roster) | ✅ | ✅ (own association) | ❌ | ❌ |
-| Review membership applications | ❌ | ✅ | ❌ | ❌ |
-| Member list | — | ✅ incl. phone & e-mail | names & roles only | ❌ |
-| Edit member slots / remove member (before roster lock) | ❌ | ✅ | ❌ | ❌ |
-| Announcements / group notifications | ❌ | ✅ | read | ❌ |
+| Review membership applications | ✅ every association | ✅ | ❌ | ❌ |
+| Member list | ✅ every association | ✅ incl. phone & e-mail | names & roles only | ❌ |
+| Edit member slots / remove member (before roster lock) | ✅ every association | ✅ | ❌ | ❌ |
+| Announcements / group notifications | ✅ every association | ✅ | read | ❌ |
 | **Contributions & payments** |||||
-| View own obligations & payment history | — | 🔒 | 🔒 | ❌ |
-| Submit payment + receipt | ❌ | 🔒 (if holds slots) | 🔒 | ❌ |
-| View receipt images | ❌ | ✅ (own association) | 🔒 | ❌ |
-| Approve / reject / request clarification | ❌ | ✅ | ❌ | ❌ |
-| Outstanding contributions per member | ❌ | ✅ | ❌ (403) | ❌ |
-| Collection progress | — | ✅ detailed | 📊 | ❌ |
-| Send private reminders | ❌ | ✅ | ❌ | ❌ |
+| View own obligations & payment history | 🔒 own records only | 🔒 | 🔒 | ❌ |
+| Submit payment + receipt | 🔒 own records only | 🔒 (if holds slots) | 🔒 | ❌ |
+| View receipt images | ✅ every association | ✅ (own association) | 🔒 | ❌ |
+| Approve / reject / request clarification | ✅ every association | ✅ | ❌ | ❌ |
+| Outstanding contributions per member | ✅ every association | ✅ | ❌ (403) | ❌ |
+| Collection progress | ✅ every association | ✅ detailed | 📊 | ❌ |
+| Send private reminders | ✅ every association | ✅ | ❌ | ❌ |
 | **Draws** |||||
-| Create / start / cancel draw | ❌ | ✅ | ❌ | ❌ |
-| Watch live draw, see results, verification bundle | ❌ | ✅ | ✅ | ❌ |
+| Create / start / cancel draw | ✅ every association | ✅ | ❌ | ❌ |
+| Watch live draw, see results, verification bundle | ✅ every association | ✅ | ✅ | ❌ |
 | Repeat an executed draw | ❌ | ❌ (409) | ❌ | ❌ |
-| Broadcast camera/microphone | ❌ | ✅ (LiveKit publish token) | ❌ (subscribe only) | ❌ |
+| Broadcast camera/microphone | ✅ every association | ✅ (LiveKit publish token) | ❌ (subscribe only) | ❌ |
 | **Swaps & voting** |||||
-| Request swap of own assigned round | ❌ | 🔒 | 🔒 | ❌ |
-| Consent to swap | ❌ | 🔒 (target only) | 🔒 (target only) | ❌ |
-| Review swap / open vote / close vote / create general proposal | ❌ | ✅ | ❌ | ❌ |
+| Request swap of own assigned round | 🔒 own records only | 🔒 | 🔒 | ❌ |
+| Consent to swap | 🔒 own records only | 🔒 (target only) | 🔒 (target only) | ❌ |
+| Review swap / open vote / close vote / create general proposal | ✅ every association | ✅ | ❌ | ❌ |
 | Vote | ❌ (cannot vote on behalf of anyone) | if eligible | if eligible | ❌ |
 | **Payouts** |||||
-| See round payout state | ❌ | ✅ all rounds + who owes | 🔒 rounds where recipient (no debtor names) | ❌ |
-| Create payout proposal | ❌ | ✅ | ❌ | ❌ |
-| Accept / reject partial payout | ❌ | 🔒 (if recipient) | 🔒 (recipient only) | ❌ |
-| Record disbursement | ❌ | ✅ (only after recipient acceptance for partial) | ❌ | ❌ |
-| Confirm receipt / dispute | ❌ (cannot confirm on behalf) | 🔒 (only if recipient) | 🔒 (recipient only) | ❌ |
+| See round payout state | ✅ every association | ✅ all rounds + who owes | 🔒 rounds where recipient (no debtor names) | ❌ |
+| Create payout proposal | ✅ every association | ✅ | ❌ | ❌ |
+| Accept / reject partial payout | 🔒 own records only | 🔒 (if recipient) | 🔒 (recipient only) | ❌ |
+| Record disbursement | ✅ every association | ✅ (only after recipient acceptance for partial) | ❌ | ❌ |
+| Confirm receipt / dispute | 🔒 own records only | 🔒 (only if recipient) | 🔒 (recipient only) | ❌ |
 | **Reports** |||||
-| Association reports: summary, members, contributions, outstanding, partial payouts, confirmations, settlement, audit | ❌ | ✅ | ❌ (403) | ❌ |
-| Association reports: draws, votes, swaps, own member history | ❌ | ✅ | ✅ (own history only) | ❌ |
+| Association reports: summary, members, contributions, outstanding, partial payouts, confirmations, settlement, audit | ✅ every association | ✅ | ❌ (403) | ❌ |
+| Association reports: draws, votes, swaps, own member history | ✅ every association | ✅ | ✅ (own history only) | ❌ |
 | **Advertising** (completely separate funds) |||||
 | Advertisers, ads, sizes, rate cards, contracts, amendments | ✅ | ❌ | ❌ | ❌ |
 | Invoices (issue, void, PDF), collections | ✅ | ❌ | ❌ | ❌ |
@@ -67,7 +74,8 @@ What stays prohibited is acting **on behalf of others**: no impersonation, no vo
 
 ## Explicit prohibitions (all tested)
 
-* The Super Administrator has **no membership** in an association unless they appoint themselves as its admin or join it; in associations they don't belong to, association endpoints return 404, so they cannot vote, approve payments or confirm receipts there. There is no impersonation feature.
+* The Super Administrator oversees and can manage every association, but member actions (pay, vote, consent, accept a partial payout, confirm receipt) are only possible on their **own** records. There is no impersonation feature.
+* An association manager has no rights in associations they neither manage nor belong to (404).
 * Voter identity is always taken from the authenticated session; any `userId` in a ballot body is ignored.
 * Only the scheduled recipient can accept a partial payout or confirm receipt — not the admin, not the super admin.
 * Association administrators of association A have no rights in association B (404).

@@ -1,7 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight, BarChart3, CalendarDays, ClipboardList, Dices, FileText, HandCoins, Receipt, ShieldCheck, TriangleAlert, Users, Vote, Wallet, Building2,
+  ArrowLeftRight, BarChart3, CalendarDays, ClipboardList, Dices, FileText, HandCoins, Receipt, ShieldCheck, TriangleAlert, Users, Vote, Wallet, Building2, Settings,
 } from 'lucide-react';
 import { useAssociation } from '@/lib/association';
 import { PageHeader, SectionTitle } from '@/components/ui/PageHeader';
@@ -48,6 +48,7 @@ export default function MorePage() {
             <Item href={`${b}/admin/votes`} icon={<Vote className={ic} />} title="إدارة التصويت" desc="مقترحات عامة وإغلاق التصويت" />
             <Item href={`${b}/admin/payouts`} icon={<HandCoins className={ic} />} title="الصرف والتسويات" desc="مقترحات الصرف وتسجيل التحويل" />
             <Item href={`${b}/reports`} icon={<BarChart3 className={ic} />} title="تقارير الجمعية" desc="جميع التقارير بما فيها الخاصة بالمدير" />
+            <Item href={`${b}/admin/settings`} icon={<Settings className={ic} />} title="إعدادات الجمعية ونقل الإدارة" desc="تعديل الإعدادات وإسناد الإدارة لشخص آخر" />
           </ul>
         </>
       )}
