@@ -54,9 +54,20 @@ Legend: ✅ allowed · ❌ denied · 🔒 own records only · 📊 aggregate onl
 | Advertising analytics & reports | ✅ | ❌ | ❌ | ❌ |
 | See served banners | ✅ | ✅ | ✅ | ✅ (signed-in) |
 
+## Super administrator in their own associations (tested)
+
+A super administrator is also an ordinary user. In their own right they can:
+
+* create an association and appoint **themselves** as its administrator (button «أنا» in the create form), with full association-admin powers there;
+* hold participation shares in that same association (`adminSlots` at creation, or «تعديل الحصص» on the members page before activation), and so pay contributions, vote, receive their turn and confirm their own receipt like any member;
+* join other people's associations with an invite code, where they are an ordinary member without admin powers;
+* follow all of this on the personal dashboard «لوحتي» (`GET /api/me/dashboard`).
+
+What stays prohibited is acting **on behalf of others**: no impersonation, no voting for someone else, no confirming another member's receipt, and no access to associations they do not belong to (404). Approving their own payment as association admin is allowed but flagged `selfApproval: true` in the audit log.
+
 ## Explicit prohibitions (all tested)
 
-* The Super Administrator has **no membership** in associations by default, so association endpoints return 404 for them: they cannot vote, approve payments, confirm receipts or act as a member. There is no impersonation feature.
+* The Super Administrator has **no membership** in an association unless they appoint themselves as its admin or join it; in associations they don't belong to, association endpoints return 404, so they cannot vote, approve payments or confirm receipts there. There is no impersonation feature.
 * Voter identity is always taken from the authenticated session; any `userId` in a ballot body is ignored.
 * Only the scheduled recipient can accept a partial payout or confirm receipt — not the admin, not the super admin.
 * Association administrators of association A have no rights in association B (404).

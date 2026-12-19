@@ -1,6 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
-import { BarChart3, Building, FileText, History, Ruler, Settings, Tag, Wallet, Megaphone, Building2 } from 'lucide-react';
+import { BarChart3, Building, FileText, History, Ruler, Settings, Tag, Wallet, Megaphone, Building2, LayoutDashboard, House } from 'lucide-react';
 import { PageHeader, SectionTitle } from '@/components/ui/PageHeader';
 import { LinkCard } from '@/components/ui/Card';
 
@@ -15,6 +15,11 @@ export default function AdminMore() {
   return (
     <div>
       <PageHeader title="المزيد" subtitle="إدارة المنصة والإعلانات" />
+      <SectionTitle>حسابي الشخصي</SectionTitle>
+      <ul className="space-y-2.5">
+        <Item href="/dashboard" icon={<LayoutDashboard className={ic} />} title="لوحتي" desc="الجمعيات التي أديرها والتي أشارك فيها، ومستحقاتي" />
+        <Item href="/associations" icon={<House className={ic} />} title="جمعياتي" desc="عضوياتي وطلبات الانضمام والانضمام برمز دعوة" />
+      </ul>
       <SectionTitle>الإعلانات التجارية</SectionTitle>
       <ul className="space-y-2.5">
         <Item href="/admin/ads" icon={<Megaphone className={ic} />} title="الحملات الإعلانية" desc="إنشاء وتعديل واعتماد العقود" />

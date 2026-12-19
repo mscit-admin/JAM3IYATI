@@ -33,6 +33,7 @@ export default function PlatformDashboard() {
             <LinkButton href="/admin/associations/new" variant="secondary" icon={<Plus className="h-4 w-4" />}>جمعية جديدة</LinkButton>
             <LinkButton href="/admin/users" variant="secondary" icon={<UserPlus className="h-4 w-4" />}>إضافة مستخدم</LinkButton>
             <LinkButton href="/admin/ads/new" variant="secondary" icon={<Megaphone className="h-4 w-4" />}>إعلان جديد</LinkButton>
+            <LinkButton href="/dashboard" variant="secondary" icon={<Users className="h-4 w-4" />}>لوحتي الشخصية</LinkButton>
           </div>
           <SectionTitle action={<Link href="/admin/audit" className="text-sm font-bold text-brand-700 dark:text-brand-300">سجل التدقيق</Link>}>آخر النشاطات</SectionTitle>
           <Card padded={false}>

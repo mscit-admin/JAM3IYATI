@@ -15,6 +15,7 @@ import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { AssociationForm, fromAssociation, STATUS_TRANSITIONS, toPayload, validateAssoc, type AssocFormValue } from '@/components/admin/AssociationForm';
 import { UserPicker, type PickedUser } from '@/components/admin/UserPicker';
+import { useAuth } from '@/lib/auth';
 import { statusEntry } from '@/lib/labels';
 
 type Detail = { association: Association & { inviteCode: string; notes: string | null }; admin: { id: string; fullName: string; phone: string } | null; stats: { members: number; slots_taken: number; pending_applications: number } };
@@ -25,6 +26,7 @@ export default function AdminAssociationDetail() {
   const { id } = useParams<{ id: string }>();
   const toast = useToast();
   const confirm = useConfirm();
+  const { user } = useAuth();
   const { data, error, loading, reload } = useApi<Detail>(`/admin/associations/${id}`);
   const [v, setV] = useState<AssocFormValue | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -105,7 +107,8 @@ export default function AdminAssociationDetail() {
 
       <Card title={<span className="flex items-center gap-2"><UserCog className="h-5 w-5" aria-hidden />مدير الجمعية</span>}>
         {data.admin ? <p className="mb-3 text-sm">المدير الحالي: <b>{data.admin.fullName}</b> <span dir="ltr">{data.admin.phone}</span></p> : <Alert tone="warning" className="mb-3">لا يوجد مدير لهذه الجمعية.</Alert>}
-        <UserPicker label="تعيين مدير جديد" value={newAdmin} onChange={setNewAdmin} />
+        {data.admin?.id === user?.id && <LinkButton href={`/associations/${id}`} variant="secondary" className="mb-3">فتح لوحة إدارة الجمعية</LinkButton>}
+        <UserPicker label="تعيين مدير جديد" value={newAdmin} onChange={setNewAdmin} me={user && data.admin?.id !== user.id ? { id: user.id, fullName: user.fullName, phone: user.phone } : null} />
         {newAdmin && <Button className="mt-3" onClick={assign}>تعيين {newAdmin.fullName}</Button>}
       </Card>
 

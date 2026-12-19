@@ -1,3 +1,4 @@
+import { chromiumPath } from './chromium-path.mjs';
 // Renders public/icons/*.svg to PNG using the preinstalled Chromium (Playwright).
 import { chromium } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -7,7 +8,7 @@ const dir = path.resolve('public/icons');
 const jobs = [
   ['icon.svg', 'icon-192.png', 192], ['icon.svg', 'icon-512.png', 512], ['maskable.svg', 'maskable-512.png', 512], ['icon.svg', 'apple-touch-icon.png', 180],
 ];
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const browser = await chromium.launch({ executablePath: chromiumPath() });
 const page = await browser.newPage();
 for (const [src, out, size] of jobs) {
   const svg = await readFile(path.join(dir, src), 'utf8');

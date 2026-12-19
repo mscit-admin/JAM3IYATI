@@ -1,8 +1,20 @@
+import fs from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 // Only Chromium is available in this environment; WebKit device descriptors (iPhone 13)
 // are emulated in Chromium by overriding defaultBrowserType.
-const executablePath = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+// The Chromium version folder differs between machines, so pick whichever one is installed.
+function findChromium(): string | undefined {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
+  try {
+    for (const d of fs.readdirSync(root).filter((x) => /^chromium-\d+$/.test(x)).sort().reverse()) {
+      for (const sub of ['chrome-linux64', 'chrome-linux']) { const p = `${root}/${d}/${sub}/chrome`; if (fs.existsSync(p)) return p; }
+    }
+  } catch { /* use Playwright's default */ }
+  return undefined;
+}
+const executablePath = findChromium();
 const common = { launchOptions: { executablePath }, locale: 'ar-LY', timezoneId: 'Africa/Tripoli' } as const;
 
 export default defineConfig({

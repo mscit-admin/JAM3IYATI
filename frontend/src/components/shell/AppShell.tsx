@@ -46,6 +46,7 @@ function navFor(pathname: string, unread: number): { items: NavItem[]; context: 
   return {
     context: 'member',
     items: [
+      { href: '/dashboard', label: 'لوحتي', icon: <LayoutDashboard className={ic} />, match: (p) => p.startsWith('/dashboard') },
       { href: '/associations', label: 'جمعياتي', icon: <House className={ic} />, match: (p) => p.startsWith('/associations') || p.startsWith('/join') },
       { href: '/notifications', label: 'الإشعارات', icon: <Bell className={ic} />, match: (p) => p.startsWith('/notifications'), badge: unread },
       { href: '/profile', label: 'حسابي', icon: <CircleUser className={ic} />, match: (p) => p.startsWith('/profile') },
@@ -82,7 +83,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             )}
             {context === 'admin' && (
-              <Link href="/associations" className="hidden h-11 items-center rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 sm:inline-flex">جمعياتي</Link>
+              <Link href="/dashboard" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="لوحتي الشخصية: جمعياتي ومشاركاتي">
+                <CircleUser className="h-5 w-5" /><span className="hidden sm:inline">لوحتي</span>
+              </Link>
             )}
             {context !== 'member' && (
               <Link href="/notifications" className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label={`الإشعارات${unread ? ` (${unread} غير مقروء)` : ''}`}>

@@ -47,6 +47,7 @@
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | GET | /me/associations | user | my associations + my applications |
+| GET | /me/dashboard | user | personal dashboard: associations I manage (with admin queues) and participate in, my dues/overdue/paid, my turns, actions waiting for me (votes, payout proposals, receipt confirmations, swap consents, draws) |
 | GET | /invitations/:code | user | invitation preview (name and terms only) |
 | POST | /applications | user | `{inviteCode, message?}` |
 | POST | /applications/:appId/cancel | applicant | cancel pending application |

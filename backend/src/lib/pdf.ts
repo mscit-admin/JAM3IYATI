@@ -37,8 +37,17 @@ th{background:#f1f5f9;font-weight:700} tr:nth-child(even) td{background:#fafafa}
 </style></head><body>${body}</body></html>`;
 }
 
+/** Any Chromium installed by Playwright under PLAYWRIGHT_BROWSERS_PATH (version folders vary), newest first. */
+function playwrightChromiums(): string[] {
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
+  try {
+    return fs.readdirSync(root).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse()
+      .flatMap((d) => [`${root}/${d}/chrome-linux64/chrome`, `${root}/${d}/chrome-linux/chrome`]);
+  } catch { return []; }
+}
+
 export async function renderPdf(html: string): Promise<Buffer> {
-  const exe = config.chromiumPath || ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
+  const exe = config.chromiumPath || [...playwrightChromiums(), '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
   if (!exe) throw new AppError(503, 'PDF_UNAVAILABLE', 'خدمة إنشاء ملفات PDF غير مهيأة على الخادم (CHROMIUM_PATH)');
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--disable-dev-shm-usage'] });

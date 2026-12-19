@@ -8,7 +8,7 @@ import { cn } from '@/components/ui/cn';
 export type PickedUser = { id: string; fullName: string; phone: string; status?: string };
 
 /** Searches /api/admin/users (name or phone) and picks one user. */
-export function UserPicker({ label, value, onChange, error }: { label: string; value: PickedUser | null; onChange: (u: PickedUser | null) => void; error?: string }) {
+export function UserPicker({ label, value, onChange, error, me }: { label: string; value: PickedUser | null; onChange: (u: PickedUser | null) => void; error?: string; me?: PickedUser | null }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<PickedUser[]>([]);
   const [busy, setBusy] = useState(false);
@@ -30,6 +30,12 @@ export function UserPicker({ label, value, onChange, error }: { label: string; v
         </div>
       ) : (
         <>
+          {me && (
+            <button type="button" onClick={() => onChange(me)} data-testid="pick-me"
+              className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-2xl border border-dashed border-brand-300 px-3 text-start text-sm font-bold text-brand-800 hover:bg-brand-50 dark:border-brand-700 dark:text-brand-200 dark:hover:bg-brand-900/30">
+              <span>أنا — {me.fullName}</span><span className="text-xs font-normal text-slate-500">تعييني مديراً</span>
+            </button>
+          )}
           <Input label={label} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو رقم الهاتف" error={error} hint={busy ? 'جارٍ البحث…' : 'اكتب حرفين على الأقل'} suffix={<Search className="h-4 w-4" />} />
           {results.length > 0 && (
             <ul className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" role="listbox" aria-label="نتائج البحث">

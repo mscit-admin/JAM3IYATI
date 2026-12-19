@@ -7,7 +7,7 @@ import { inviteCode } from '../lib/crypto.js';
 import { audit } from '../lib/audit.js';
 import { Notifier } from '../lib/notify.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
-import { addMonthsDate } from '../lib/time.js';
+import { addMonthsDate, todayTripoli } from '../lib/time.js';
 import { emitToAssociation } from '../lib/realtime.js';
 
 export const DEFAULT_VOTING_POLICY = {
@@ -335,6 +335,86 @@ export default async function associationRoutes(app: FastifyInstance) {
     return {
       associations: rows.map((a) => ({ ...assocDto(a), myRole: a.role, mySlots: a.slots })),
       applications: apps.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at, decisionNote: x.decision_note, association: { id: x.association_id, name: x.name } })),
+    };
+  });
+
+  // Personal dashboard: every association the user belongs to, in whatever role(s) — manager, participant, or both.
+  // Only the user's own figures plus aggregates members may already see; admin queues only where role = admin.
+  app.get('/me/dashboard', async (req) => {
+    const u = requireUser(req);
+    const rows = await many(pool, `
+      SELECT a.*, m.role, m.slots FROM memberships m JOIN associations a ON a.id = m.association_id
+      WHERE m.user_id = $1 AND m.status = 'active' AND a.status <> 'archived' ORDER BY a.created_at DESC`, [u.id]);
+    const today = todayTripoli();
+    const associations = [];
+    let dueNow = 0n, overdue = 0n, paidTotal = 0n;
+    let nextDue: string | null = null;
+    for (const a of rows) {
+      const current = await one(pool, `SELECT id, round_no, due_date, status, recipient_slot_id FROM rounds WHERE association_id = $1 AND status <> 'settled' ORDER BY round_no LIMIT 1`, [a.id]);
+      let collection = null;
+      if (current) {
+        const s = await one(pool, `SELECT COALESCE(SUM(amount_due_minor),0)::text AS due, COALESCE(SUM(amount_paid_minor),0)::text AS paid FROM contributions WHERE round_id = $1`, [current.id]);
+        const due = BigInt(s.due), paid = BigInt(s.paid);
+        collection = { expected: formatMoney(due), collected: formatMoney(paid), progressPct: due > 0n ? Number((paid * 10000n) / due) / 100 : 0 };
+      }
+      const mine = await one(pool, `SELECT
+          COALESCE(SUM(amount_due_minor - amount_paid_minor) FILTER (WHERE due_date < $3::date),0)::text AS overdue,
+          COALESCE(SUM(amount_due_minor - amount_paid_minor) FILTER (WHERE due_date >= $3::date AND round_id = $4),0)::text AS current_due,
+          COALESCE(SUM(amount_paid_minor),0)::text AS paid,
+          MIN(due_date) FILTER (WHERE amount_paid_minor < amount_due_minor AND due_date >= $3::date)::text AS next_due
+        FROM contributions WHERE association_id = $1 AND user_id = $2`, [a.id, u.id, today, current?.id ?? null]);
+      overdue += BigInt(mine.overdue); dueNow += BigInt(mine.current_due); paidTotal += BigInt(mine.paid);
+      if (mine.next_due && (!nextDue || mine.next_due < nextDue)) nextDue = mine.next_due;
+      const turns = await many(pool, `SELECT r.round_no, r.due_date, r.status FROM rounds r JOIN participation_slots s ON s.id = r.recipient_slot_id
+        WHERE r.association_id = $1 AND s.user_id = $2 ORDER BY r.round_no`, [a.id, u.id]);
+      let admin = null;
+      if (a.role === 'admin') {
+        admin = await one(pool, `SELECT
+          (SELECT count(*)::int FROM membership_applications WHERE association_id = $1 AND status = 'pending') AS "pendingApplications",
+          (SELECT count(*)::int FROM payment_submissions WHERE association_id = $1 AND status IN ('submitted','under_review')) AS "pendingSubmissions",
+          (SELECT count(*)::int FROM contributions WHERE association_id = $1 AND status = 'overdue') AS "overdueContributions",
+          (SELECT count(*)::int FROM swap_requests WHERE association_id = $1 AND status = 'pending_admin') AS "pendingSwaps",
+          (SELECT count(*)::int FROM memberships WHERE association_id = $1 AND status = 'active' AND slots > 0) AS "members"`, [a.id]);
+      }
+      associations.push({
+        id: a.id, name: a.name, status: a.status, contribution: formatMoney(a.contribution_minor), currency: a.currency,
+        expectedPayout: formatMoney(BigInt(a.contribution_minor) * BigInt(a.slots_count)), slotsCount: a.slots_count,
+        myRole: a.role, mySlots: a.slots, isParticipant: a.slots > 0,
+        currentRound: current ? { roundNo: current.round_no, dueDate: current.due_date } : null, totalRounds: a.duration_months,
+        collection, myOverdue: formatMoney(mine.overdue), myCurrentDue: formatMoney(mine.current_due), myPaid: formatMoney(mine.paid),
+        myTurns: turns.map((t) => ({ roundNo: t.round_no, dueDate: t.due_date, status: t.status, isCurrent: current?.round_no === t.round_no })),
+        admin,
+      });
+    }
+    const ids = rows.map((a) => a.id);
+    const actions = ids.length === 0 ? { votes: [], proposals: [], confirmations: [], swaps: [], draws: [] } : {
+      votes: (await many(pool, `SELECT v.id, v.association_id, v.title, v.closes_at, a.name FROM voting_sessions v JOIN associations a ON a.id = v.association_id
+          WHERE v.association_id = ANY($1) AND v.status = 'open' AND v.closes_at > now() AND $2 = ANY(v.eligible_user_ids)
+            AND NOT EXISTS (SELECT 1 FROM votes x WHERE x.voting_session_id = v.id AND x.user_id = $2) ORDER BY v.closes_at`, [ids, u.id]))
+        .map((x) => ({ id: x.id, associationId: x.association_id, associationName: x.name, title: x.title, closesAt: x.closes_at })),
+      proposals: (await many(pool, `SELECT p.id, p.association_id, p.proposed_minor, r.round_no, a.name FROM payout_proposals p JOIN rounds r ON r.id = p.round_id
+          JOIN associations a ON a.id = p.association_id WHERE p.recipient_user_id = $1 AND p.status = 'pending_recipient'`, [u.id]))
+        .map((x) => ({ id: x.id, associationId: x.association_id, associationName: x.name, roundNo: x.round_no, amount: formatMoney(x.proposed_minor) })),
+      confirmations: (await many(pool, `SELECT d.id, d.association_id, d.amount_minor, r.round_no, a.name FROM disbursements d JOIN rounds r ON r.id = d.round_id
+          JOIN associations a ON a.id = d.association_id WHERE d.recipient_user_id = $1 AND d.status = 'awaiting_confirmation'`, [u.id]))
+        .map((x) => ({ id: x.id, associationId: x.association_id, associationName: x.name, roundNo: x.round_no, amount: formatMoney(x.amount_minor) })),
+      swaps: (await many(pool, `SELECT sw.id, sw.association_id, sw.requester_round_no, sw.target_round_no, a.name FROM swap_requests sw JOIN associations a ON a.id = sw.association_id
+          WHERE sw.target_user_id = $1 AND sw.status = 'pending_consent'`, [u.id]))
+        .map((x) => ({ id: x.id, associationId: x.association_id, associationName: x.name, myRoundNo: x.target_round_no, theirRoundNo: x.requester_round_no })),
+      draws: (await many(pool, `SELECT ds.id, ds.association_id, ds.draw_type, ds.round_no, ds.status, ds.scheduled_at, a.name FROM draw_sessions ds
+          JOIN associations a ON a.id = ds.association_id WHERE ds.association_id = ANY($1) AND ds.status IN ('scheduled','live') ORDER BY ds.scheduled_at NULLS LAST`, [ids]))
+        .map((x) => ({ id: x.id, associationId: x.association_id, associationName: x.name, drawType: x.draw_type, roundNo: x.round_no, status: x.status, scheduledAt: x.scheduled_at })),
+    };
+    const pendingApplications = (await one(pool, `SELECT count(*)::int AS n FROM membership_applications WHERE user_id = $1 AND status = 'pending'`, [u.id])).n;
+    return {
+      summary: {
+        managedCount: rows.filter((a) => a.role === 'admin').length,
+        participatingCount: rows.filter((a) => a.slots > 0).length,
+        pendingApplications,
+        myCurrentDue: formatMoney(dueNow), myOverdue: formatMoney(overdue), myPaidTotal: formatMoney(paidTotal), nextDueDate: nextDue,
+        canCreateAssociations: u.isSuperAdmin,
+      },
+      associations, actions,
     };
   });
 
